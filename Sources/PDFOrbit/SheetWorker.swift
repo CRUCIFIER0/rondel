@@ -128,14 +128,7 @@ enum SheetWorker {
             return [out]
         case .pdf:
             let out = FileOps.sibling(url, ext: "pdf")
-            let widest = nonEmpty.map { $0.rows.map(\.count).max() ?? 0 }.max() ?? 0
-            let html = htmlTables(nonEmpty)
-            let text = try FileOps.onMain {
-                try DocWorker.lightAppearance { try NSAttributedString(data: Data(html.utf8), options: [.documentType: NSAttributedString.DocumentType.html,
-                                                                     .characterEncoding: String.Encoding.utf8.rawValue],
-                                       documentAttributes: nil) }
-            }
-            try DocWorker.writePDF(text, to: out, landscape: widest > 6)
+            try TablePDF.render(nonEmpty, to: out)
             return [out]
         }
     }
@@ -148,19 +141,6 @@ enum SheetWorker {
     private static func xml(_ s: String) -> String {
         s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
-    }
-
-    private static func htmlTables(_ sheets: [Sheet]) -> String {
-        var h = "<html><head><meta charset='utf-8'><style>body{font:9pt -apple-system,Helvetica}"
-            + "table{border-collapse:collapse;margin-bottom:18pt}td{border:0.5pt solid #bbb;padding:2pt 4pt;white-space:nowrap}"
-            + "tr:first-child td{font-weight:bold;background:#f1f1f1}h2{font-size:12pt}</style></head><body>"
-        for sheet in sheets {
-            if sheets.count > 1 { h += "<h2>\(xml(sheet.name))</h2>" }
-            h += "<table>"
-            for row in sheet.rows { h += "<tr>" + row.map { "<td>\(xml($0))</td>" }.joined() + "</tr>" }
-            h += "</table>"
-        }
-        return h + "</body></html>"
     }
 
     private static func writeODS(_ sheets: [Sheet], to out: URL) throws {
@@ -205,6 +185,139 @@ enum SheetWorker {
         // mimetype must be the first entry, stored uncompressed.
         try Shell.run("/usr/bin/zip", ["-X", "-0", "-q", out.path, "mimetype"], cwd: tmp)
         try Shell.run("/usr/bin/zip", ["-X", "-r", "-q", out.path, "META-INF", "content.xml"], cwd: tmp)
+    }
+}
+
+// MARK: - Table PDF
+
+/// Draws sheets as a paginated grid with Core Graphics + Core Text.
+/// Fast for thousands of rows, thread-safe, header row repeated on every page,
+/// and sheets wider than a page continue on further pages (column groups).
+enum TablePDF {
+    private static let fontSize: CGFloat = 7.5
+    private static let rowHeight: CGFloat = 13
+    private static let margin: CGFloat = 30
+    private static let maxColumnWidth: CGFloat = 220
+    private static let minColumnWidth: CGFloat = 26
+    private static let padding: CGFloat = 4
+
+    static func render(_ sheets: [SheetWorker.Sheet], to out: URL) throws {
+        let paper = DocWorker.paperSize(landscape: true)
+        var box = CGRect(origin: .zero, size: paper)
+        guard let pdf = CGContext(out as CFURL, mediaBox: &box, nil) else { throw WorkError("Couldn't make PDF") }
+
+        let regular = CTFontCreateWithName("Helvetica" as CFString, fontSize, nil)
+        let bold = CTFontCreateWithName("Helvetica-Bold" as CFString, fontSize, nil)
+        let titleFont = CTFontCreateWithName("Helvetica-Bold" as CFString, 11, nil)
+        let usableWidth = paper.width - margin * 2
+        let titleHeight: CGFloat = 22
+        let bodyRowsPerPage = max(1, Int((paper.height - margin * 2 - titleHeight) / rowHeight) - 1)
+        var pageCount = 0
+
+        for sheet in sheets {
+            let width = sheet.rows.map(\.count).max() ?? 0
+            guard width > 0 else { continue }
+            let rows = sheet.rows.map { $0 + Array(repeating: "", count: width - $0.count) }
+            let header = rows[0]
+            let body = Array(rows.dropFirst())
+
+            // Column widths from the widest cell in the first 400 rows.
+            let sample = rows.prefix(400)
+            let widths: [CGFloat] = (0..<width).map { c in
+                let widest = sample.map { measure(clean($0[c]), font: c == 0 ? bold : regular) }.max() ?? 0
+                return min(maxColumnWidth, max(minColumnWidth, widest + padding * 2))
+            }
+
+            // Group columns so each group fits the page width.
+            var groups: [Range<Int>] = []
+            var start = 0, used: CGFloat = 0
+            for c in 0..<width {
+                if used + widths[c] > usableWidth, c > start { groups.append(start..<c); start = c; used = 0 }
+                used += widths[c]
+            }
+            groups.append(start..<width)
+
+            for (g, cols) in groups.enumerated() {
+                let chunks = stride(from: 0, to: max(body.count, 1), by: bodyRowsPerPage).map {
+                    Array(body[min($0, body.count)..<min($0 + bodyRowsPerPage, body.count)])
+                }
+                for (p, chunk) in chunks.enumerated() {
+                    pdf.beginPDFPage(nil)
+                    pageCount += 1
+                    var title = sheet.name
+                    if groups.count > 1 { title += "  ·  columns \(cols.lowerBound + 1)–\(cols.upperBound)" }
+                    if chunks.count > 1 { title += "  ·  \(p + 1)/\(chunks.count)" }
+                    _ = g
+                    draw(title, font: titleFont, color: .black, at: CGPoint(x: margin, y: paper.height - margin - 12),
+                         maxWidth: usableWidth, in: pdf)
+
+                    var y = paper.height - margin - titleHeight
+                    drawRow(header, cols: cols, widths: widths, top: y, header: true, font: bold, in: pdf)
+                    y -= rowHeight
+                    for (i, row) in chunk.enumerated() {
+                        if i % 2 == 1 {
+                            pdf.setFillColor(CGColor(gray: 0.965, alpha: 1))
+                            pdf.fill(CGRect(x: margin, y: y - rowHeight, width: cols.reduce(0) { $0 + widths[$1] }, height: rowHeight))
+                        }
+                        drawRow(row, cols: cols, widths: widths, top: y, header: false, font: regular, in: pdf)
+                        y -= rowHeight
+                    }
+                    pdf.endPDFPage()
+                }
+            }
+        }
+        if pageCount == 0 { pdf.beginPDFPage(nil); pdf.endPDFPage() }
+        pdf.closePDF()
+    }
+
+    private static func drawRow(_ row: [String], cols: Range<Int>, widths: [CGFloat], top: CGFloat,
+                                header: Bool, font: CTFont, in pdf: CGContext) {
+        var x = margin
+        let total = cols.reduce(0) { $0 + widths[$1] }
+        if header {
+            pdf.setFillColor(CGColor(gray: 0.9, alpha: 1))
+            pdf.fill(CGRect(x: x, y: top - rowHeight, width: total, height: rowHeight))
+        }
+        pdf.setStrokeColor(CGColor(gray: 0.78, alpha: 1))
+        pdf.setLineWidth(0.4)
+        for c in cols {
+            let cell = CGRect(x: x, y: top - rowHeight, width: widths[c], height: rowHeight)
+            pdf.stroke(cell)
+            let text = clean(row[c])
+            if !text.isEmpty {
+                let numeric = Double(text.replacingOccurrences(of: ",", with: "")) != nil
+                let w = measure(text, font: font)
+                let tx = numeric && !header ? x + widths[c] - padding - min(w, widths[c] - padding * 2) : x + padding
+                draw(text, font: font, color: .black, at: CGPoint(x: tx, y: top - rowHeight + 3.6),
+                     maxWidth: widths[c] - padding * 2, in: pdf)
+            }
+            x += widths[c]
+        }
+    }
+
+    private static func clean(_ s: String) -> String {
+        s.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ").replacingOccurrences(of: "\t", with: " ")
+    }
+
+    private static func line(_ s: String, font: CTFont, color: CGColor) -> CTLine {
+        let attrs: [NSAttributedString.Key: Any] = [.init(kCTFontAttributeName as String): font,
+                                                    .init(kCTForegroundColorAttributeName as String): color]
+        return CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: attrs))
+    }
+
+    private static func measure(_ s: String, font: CTFont) -> CGFloat {
+        s.isEmpty ? 0 : CGFloat(CTLineGetTypographicBounds(line(s, font: font, color: .black), nil, nil, nil))
+    }
+
+    /// Draws one line of text, truncated with "…" to `maxWidth`.
+    private static func draw(_ s: String, font: CTFont, color: CGColor, at p: CGPoint, maxWidth: CGFloat, in pdf: CGContext) {
+        var l = line(s, font: font, color: color)
+        if CGFloat(CTLineGetTypographicBounds(l, nil, nil, nil)) > maxWidth {
+            let ellipsis = line("…", font: font, color: color)
+            l = CTLineCreateTruncatedLine(l, Double(maxWidth), .end, ellipsis) ?? l
+        }
+        pdf.textPosition = p
+        CTLineDraw(l, pdf)
     }
 }
 

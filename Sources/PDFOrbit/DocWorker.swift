@@ -161,46 +161,56 @@ enum DocWorker {
         return try result.get()
     }
 
-    /// Paginates an attributed string onto Letter/A4 pages and saves a PDF.
-    static func writePDF(_ text: NSAttributedString, to out: URL, landscape: Bool = false) throws {
-        try FileOps.onMain {
-            let info = NSPrintInfo(dictionary: [
-                .jobDisposition: NSPrintInfo.JobDisposition.save,
-                .jobSavingURL: out,
-            ])
-            let usesMetric = Locale.current.measurementSystem != .us
-            var paper = usesMetric ? NSSize(width: 595, height: 842) : NSSize(width: 612, height: 792)
-            if landscape { paper = NSSize(width: paper.height, height: paper.width) }
-            info.paperSize = paper
-            info.orientation = landscape ? .landscape : .portrait
-            for edge in [\NSPrintInfo.topMargin, \.bottomMargin, \.leftMargin, \.rightMargin] { info[keyPath: edge] = 54 }
-            info.horizontalPagination = .fit
-            info.verticalPagination = .automatic
-            info.isHorizontallyCentered = false
-            info.isVerticallyCentered = false
+    /// Page size for the user's region: A4, or US Letter in the US.
+    static func paperSize(landscape: Bool) -> CGSize {
+        let p = Locale.current.measurementSystem == .us ? CGSize(width: 612, height: 792) : CGSize(width: 595, height: 842)
+        return landscape ? CGSize(width: p.height, height: p.width) : p
+    }
 
-            let width = paper.width - 108
-            let view = NSTextView(frame: NSRect(x: 0, y: 0, width: width, height: 100))
-            view.appearance = NSAppearance(named: .aqua)
-            view.isEditable = false
-            view.drawsBackground = true
-            view.backgroundColor = .white
-            view.textContainerInset = .zero
-            view.textContainer?.lineFragmentPadding = 0
-            view.isVerticallyResizable = true
-            view.textStorage?.setAttributedString(text)
-            if let lm = view.layoutManager, let tc = view.textContainer {
-                lm.ensureLayout(for: tc)
-                view.setFrameSize(NSSize(width: width, height: max(lm.usedRect(for: tc).height, 10)))
-            }
-            let op = NSPrintOperation(view: view, printInfo: info)
-            op.showsPrintPanel = false
-            op.showsProgressPanel = false
-            let ok = try lightAppearance { op.run() }
-            guard ok, FileManager.default.fileExists(atPath: out.path) else {
-                throw WorkError("Couldn't make PDF")
+    /// Paginates an attributed string onto Letter/A4 pages and saves a PDF.
+    /// Uses TextKit directly (no NSTextView / print panel), so it runs on the calling background
+    /// thread and a long document can never freeze the app.
+    static func writePDF(_ text: NSAttributedString, to out: URL, landscape: Bool = false) throws {
+        let paper = paperSize(landscape: landscape)
+        let margin: CGFloat = 54
+        let area = CGSize(width: paper.width - margin * 2, height: paper.height - margin * 2)
+
+        let storage = NSTextStorage(attributedString: text)
+        let layout = NSLayoutManager()
+        storage.addLayoutManager(layout)
+
+        // One text container per page until every glyph is placed.
+        var pages: [NSTextContainer] = []
+        while pages.count < 5_000 {
+            let container = NSTextContainer(size: area)
+            container.lineFragmentPadding = 0
+            layout.addTextContainer(container)
+            let range = layout.glyphRange(for: container)
+            if range.length == 0 && !pages.isEmpty { layout.removeTextContainer(at: pages.count); break }
+            pages.append(container)
+            if NSMaxRange(range) >= layout.numberOfGlyphs { break }
+        }
+
+        var box = CGRect(origin: .zero, size: paper)
+        guard let pdf = CGContext(out as CFURL, mediaBox: &box, nil) else { throw WorkError("Couldn't make PDF") }
+        try lightAppearance {
+            for container in pages {
+                pdf.beginPDFPage(nil)
+                pdf.saveGState()
+                pdf.translateBy(x: 0, y: paper.height)   // TextKit draws top-down
+                pdf.scaleBy(x: 1, y: -1)
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = NSGraphicsContext(cgContext: pdf, flipped: true)
+                let range = layout.glyphRange(for: container)
+                let origin = CGPoint(x: margin, y: margin)
+                layout.drawBackground(forGlyphRange: range, at: origin)
+                layout.drawGlyphs(forGlyphRange: range, at: origin)
+                NSGraphicsContext.restoreGraphicsState()
+                pdf.restoreGState()
+                pdf.endPDFPage()
             }
         }
+        pdf.closePDF()
     }
 
     // MARK: Tool wrappers

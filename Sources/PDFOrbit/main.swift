@@ -140,6 +140,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(fix)
         }
 
+        menu.addItem(hoverSoundMenuItem())
+
         let login = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -150,6 +152,60 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func openAccessibility() { Self.openPrivacy("Privacy_Accessibility") }
+
+    /// "Hover Sound ▸" — on/off, five styles and three volumes. Picking one plays a preview.
+    private func hoverSoundMenuItem() -> NSMenuItem {
+        let sound = HoverSound.shared
+        let root = NSMenuItem(title: "Hover Sound", action: nil, keyEquivalent: "")
+        root.image = NSImage(systemSymbolName: sound.isEnabled ? "speaker.wave.2" : "speaker.slash", accessibilityDescription: nil)
+        let sub = NSMenu()
+
+        let toggle = NSMenuItem(title: "Play Sound on Hover", action: #selector(toggleHoverSounds), keyEquivalent: "")
+        toggle.target = self
+        toggle.state = sound.isEnabled ? .on : .off
+        sub.addItem(toggle)
+
+        sub.addItem(.separator())
+        sub.addItem(.sectionHeader(title: "Style"))
+        for style in HoverSound.Style.allCases {
+            let item = NSMenuItem(title: style.title, action: #selector(pickHoverStyle(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = style.rawValue
+            item.state = style == sound.style ? .on : .off
+            item.isEnabled = sound.isEnabled
+            sub.addItem(item)
+        }
+
+        sub.addItem(.separator())
+        sub.addItem(.sectionHeader(title: "Volume"))
+        for volume in HoverSound.Volume.allCases {
+            let item = NSMenuItem(title: volume.title, action: #selector(pickHoverVolume(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = volume.rawValue
+            item.state = volume == sound.volume ? .on : .off
+            item.isEnabled = sound.isEnabled
+            sub.addItem(item)
+        }
+        root.submenu = sub
+        return root
+    }
+
+    @objc private func toggleHoverSounds() {
+        HoverSound.shared.isEnabled.toggle()
+        if HoverSound.shared.isEnabled { HoverSound.shared.preview() }
+    }
+
+    @objc private func pickHoverStyle(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let style = HoverSound.Style(rawValue: raw) else { return }
+        HoverSound.shared.style = style
+        HoverSound.shared.preview()
+    }
+
+    @objc private func pickHoverVolume(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let volume = HoverSound.Volume(rawValue: raw) else { return }
+        HoverSound.shared.volume = volume
+        HoverSound.shared.preview()
+    }
 
     @objc private func toggleLogin() {
         do {

@@ -280,6 +280,7 @@ final class RadialMenuController {
         shownAt = Date()
 
         DispatchQueue.main.async { model.expanded = true }
+        HoverSound.shared.warmUp()
 
         hoverTimer = Timer(timeInterval: 1.0 / 120.0, repeats: true) { [weak self] _ in self?.updateHover() }
         RunLoop.main.add(hoverTimer!, forMode: .common)
@@ -299,6 +300,7 @@ final class RadialMenuController {
 
     func dismiss(animated: Bool) {
         hoverTimer?.invalidate(); hoverTimer = nil
+        HoverSound.shared.coolDown()
         if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
         globalMonitor = nil
         guard let panel, !isClosing else { return }
@@ -337,8 +339,10 @@ final class RadialMenuController {
         }
         if index != model.hovered {
             model.hovered = index
-            if let index, model.items[index].enabled {
-                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            if let index {
+                let enabled = model.items[index].enabled
+                HoverSound.shared.play(enabled: enabled)
+                if enabled { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
             }
         }
     }
