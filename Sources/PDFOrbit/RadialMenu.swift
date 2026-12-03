@@ -99,10 +99,15 @@ struct RadialMenuView: View {
     @Namespace private var glass
 
     private let size = RadialGeometry.panelSize
-    private let expandAnimation = Animation.spring(duration: 0.42, bounce: 0.18)
     private let hoverAnimation = Animation.smooth(duration: 0.18)
 
+    /// Open: a gentle overshooting spring. Close is driven by the controller (quick ease-in).
+    static let openAnimation = Animation.spring(duration: 0.46, bounce: 0.22)
+    static let closeAnimation = Animation.smooth(duration: 0.17)
+
     var body: some View {
+        // The slice shapes stay fixed; the whole ring scales, twists, fades and un-blurs as one layer.
+        // Morphing eight glass paths frame-by-frame is what made the old animation stutter.
         GlassEffectContainer(spacing: 2) {
             ZStack {
                 ForEach(model.items) { slice($0) }
@@ -111,7 +116,15 @@ struct RadialMenuView: View {
             .frame(width: size, height: size)
         }
         .frame(width: size, height: size)
+        .scaleEffect(model.expanded ? 1 : 0.72)
+        .rotationEffect(.degrees(model.expanded ? 0 : -12))
+        .blur(radius: model.expanded ? 0 : 7)
+        .opacity(model.expanded ? 1 : 0)
         .ignoresSafeArea()
+        .onAppear {
+            // Runs after the first (collapsed) frame is on screen, so the bloom always plays from the start.
+            withAnimation(Self.openAnimation) { model.expanded = true }
+        }
     }
 
     private func slice(_ item: OrbitItem) -> some View {
@@ -119,23 +132,23 @@ struct RadialMenuView: View {
         let angle = RadialGeometry.angle(for: item.id, count: n)
         let span = 2 * Double.pi / Double(n)
         let hot = model.hovered == item.id && item.enabled
-        let inner = model.expanded ? RadialGeometry.innerRadius : RadialGeometry.hubRadius - 4
-        let outer = !model.expanded ? RadialGeometry.hubRadius
-            : RadialGeometry.outerRadius + (hot ? RadialGeometry.hotGrowth : 0)
-        let shape = SliceShape(centerAngle: angle, span: span, inner: inner, outer: outer)
+        let shape = SliceShape(centerAngle: angle, span: span, inner: RadialGeometry.innerRadius,
+                               outer: RadialGeometry.outerRadius + (hot ? RadialGeometry.hotGrowth : 0))
         let mid = (RadialGeometry.innerRadius + RadialGeometry.outerRadius) / 2 + (hot ? RadialGeometry.hotGrowth / 2 : 0)
 
         return ZStack {
             shape.fill(item.tint.gradient).opacity(hot ? 0.95 : 0)
             label(item, hot: hot)
                 .position(x: size / 2 + cos(angle) * mid, y: size / 2 + sin(angle) * mid)
+                // Labels fade in with a slight clockwise cascade; on close they all go at once.
                 .opacity(model.expanded ? 1 : 0)
+                .animation(model.expanded ? .easeOut(duration: 0.24).delay(0.06 + Double(item.id) * 0.018)
+                                          : .easeIn(duration: 0.1),
+                           value: model.expanded)
         }
         .frame(width: size, height: size)
         .glassEffect(.regular.interactive(), in: shape)
         .glassEffectID(item.id, in: glass)
-        .opacity(model.expanded ? 1 : 0)
-        .animation(expandAnimation.delay(model.expanded ? Double(item.id) * 0.014 : 0), value: model.expanded)
         .animation(hoverAnimation, value: hot)
     }
 
@@ -161,7 +174,7 @@ struct RadialMenuView: View {
     }
 
     private var hub: some View {
-        let d = (model.expanded ? RadialGeometry.hubRadius : RadialGeometry.hubRadius - 10) * 2
+        let d = RadialGeometry.hubRadius * 2
         return VStack(spacing: 6) {
             Image(systemName: model.menu.hubSymbol)
                 .font(.system(size: 18, weight: .medium))
@@ -177,12 +190,10 @@ struct RadialMenuView: View {
                 .background(.background.opacity(0.75), in: Capsule())
                 .frame(maxWidth: d - 12)
         }
-        .opacity(model.expanded ? 1 : 0)
         .frame(width: d, height: d)
         .glassEffect(.regular, in: .circle)
         .glassEffectID(-1, in: glass)
         .position(x: size / 2, y: size / 2)
-        .animation(expandAnimation, value: model.expanded)
         .animation(hoverAnimation, value: model.hovered)
     }
 
@@ -279,7 +290,6 @@ final class RadialMenuController {
         self.model = model
         shownAt = Date()
 
-        DispatchQueue.main.async { model.expanded = true }
         HoverSound.shared.warmUp()
 
         hoverTimer = Timer(timeInterval: 1.0 / 120.0, repeats: true) { [weak self] _ in self?.updateHover() }
@@ -305,11 +315,13 @@ final class RadialMenuController {
         globalMonitor = nil
         guard let panel, !isClosing else { return }
 
-        if animated {
+        if animated, let model {
             isClosing = true
-            model?.hovered = nil
-            model?.expanded = false
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) { [weak self] in
+            model.hovered = nil
+            // Remove the window only once the close animation has actually finished.
+            withAnimation(RadialMenuView.closeAnimation, completionCriteria: .logicallyComplete) {
+                model.expanded = false
+            } completion: { [weak self] in
                 panel.orderOut(nil)
                 if self?.panel === panel { self?.panel = nil; self?.model = nil }
                 self?.isClosing = false
