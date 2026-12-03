@@ -1,7 +1,11 @@
 import SwiftUI
 
 enum PDFAction: Int, CaseIterable, Identifiable {
-    case compress, merge, split, rotate, images, text, protect, unlock
+    case compress, merge, split, rotate, images, text, protect, unlock, metadata, organize
+
+    /// ⌘ ring order: Compress at 12 o'clock, Metadata at 3, Split at 6, Organize at 9 (as designed),
+    /// with the remaining tools in between.
+    static let toolsRing: [PDFAction] = [.compress, .merge, .metadata, .rotate, .split, .protect, .organize, .unlock]
 
     var id: Int { rawValue }
 
@@ -15,6 +19,8 @@ enum PDFAction: Int, CaseIterable, Identifiable {
         case .text:     "Extract Text"
         case .protect:  "Protect"
         case .unlock:   "Unlock"
+        case .metadata: "Strip Metadata"
+        case .organize: "Organize Pages"
         }
     }
 
@@ -29,6 +35,8 @@ enum PDFAction: Int, CaseIterable, Identifiable {
         case .text:     "TEXT"
         case .protect:  "PROTECT"
         case .unlock:   "UNLOCK"
+        case .metadata: "METADATA"
+        case .organize: "ORGANIZE"
         }
     }
 
@@ -42,6 +50,8 @@ enum PDFAction: Int, CaseIterable, Identifiable {
         case .text:     "text.viewfinder"
         case .protect:  "lock.fill"
         case .unlock:   "lock.open.fill"
+        case .metadata: "tag.slash"
+        case .organize: "square.grid.2x2"
         }
     }
 
@@ -55,6 +65,8 @@ enum PDFAction: Int, CaseIterable, Identifiable {
         case .text:     .green
         case .protect:  .red
         case .unlock:   .yellow
+        case .metadata: .pink
+        case .organize: .indigo
         }
     }
 

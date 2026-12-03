@@ -35,7 +35,7 @@ final class HoverSound {
         set { UserDefaults.standard.set(newValue, forKey: "hoverSoundsEnabled") }
     }
     var style: Style {
-        get { Style(rawValue: UserDefaults.standard.string(forKey: "hoverSoundStyle") ?? "") ?? .soft }
+        get { Style(rawValue: UserDefaults.standard.string(forKey: "hoverSoundStyle") ?? "") ?? .wood }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "hoverSoundStyle"); buffers = [:] }
     }
     var volume: Volume {

@@ -95,6 +95,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: Actions
 
     private func perform(_ command: OrbitCommand, files: [URL], at p: CGPoint) {
+        if command == .pdf(.organize) { // interactive: opens a window instead of running a job
+            do { try OrganizerWindow.show(files) }
+            catch { Toast.shared.flash(error.localizedDescription, symbol: "exclamationmark.triangle.fill", tint: .orange, at: p) }
+            return
+        }
         guard let options = Workers.options(for: command, files: files) else { return } // cancelled
         Toast.shared.showWorking(Workers.progress(command, files: files), at: p)
         workQueue.async {

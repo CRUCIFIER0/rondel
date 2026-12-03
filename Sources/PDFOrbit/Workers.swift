@@ -37,6 +37,7 @@ enum Workers {
         let n = files.count
         switch command {
         case .pdf(let a):     return PDFWorker.progressText(for: a, count: n)
+        case .pdfConvert(let f): return f == .xlsx ? "Finding tables…" : "Converting to \(f.label)…"
         case .convert, .image: return ImageWorker.progressText(command, count: n)
         case .media(let f):   return "Converting to \(f.label)…"
         case .video(let t):   return t == .redact ? "Finding faces in every frame…" : "\(t.title)…"
@@ -56,6 +57,7 @@ enum Workers {
             var password: String?
             if case .password(let p) = options { password = p }
             return try PDFWorker.run(a, files: files, password: password)
+        case .pdfConvert(let f): return try PDFConvert.convert(files, to: f)
         case .convert(let f):  return try ImageWorker.convert(files, to: f)
         case .image(let t):    return try ImageWorker.run(t, files: files)
         case .media(let f):    return try MediaWorker.convert(files, to: f)

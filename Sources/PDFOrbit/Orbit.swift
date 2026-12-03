@@ -7,6 +7,7 @@ enum TriggerKind { case shift, command }
 /// What a ring item does when chosen.
 enum OrbitCommand: Equatable {
     case pdf(PDFAction)
+    case pdfConvert(PDFConvertFormat)
     case convert(ImageFormat)
     case image(ImageTool)
     case media(MediaFormat)
@@ -33,6 +34,7 @@ enum OrbitCommand: Equatable {
     var cliName: String {
         switch self {
         case .pdf(let a):      "\(a)"
+        case .pdfConvert(let f): "pdf-\(f)"
         case .convert(let f):  "to-\(f)"
         case .image(let t):    "img-\(t)"
         case .media(let f):    "media-\(f)"
@@ -48,7 +50,7 @@ enum OrbitCommand: Equatable {
     }
 
     static var all: [OrbitCommand] {
-        PDFAction.allCases.map { .pdf($0) } + ImageFormat.allCases.map { .convert($0) } + ImageTool.allCases.map { .image($0) }
+        PDFAction.allCases.map { .pdf($0) } + PDFConvertFormat.allCases.map { .pdfConvert($0) } + ImageFormat.allCases.map { .convert($0) } + ImageTool.allCases.map { .image($0) }
             + MediaFormat.allCases.map { .media($0) } + VideoTool.allCases.map { .video($0) } + AudioTool.allCases.map { .audio($0) }
             + DocFormat.allCases.map { .doc($0) } + SlideFormat.allCases.map { .slides($0) } + SheetFormat.allCases.map { .sheet($0) }
             + SubtitleFormat.allCases.map { .subtitle($0) } + ArchiveFormat.allCases.map { .archive($0) } + [.extract]
@@ -124,7 +126,7 @@ enum OrbitMenus {
         let shift = trigger == .shift
 
         switch kind {
-        case .pdf:          return pdfMenu(files)
+        case .pdf:          return shift ? pdfConvertMenu(files) : pdfMenu(files)
         case .image:        return shift ? imageConvertMenu(files) : imageToolsMenu(files)
         case .video:        return shift ? mediaMenu(files, MediaFormat.videoMenu, noun: "videos", symbol: "film")
                                          : videoToolsMenu(files)
@@ -146,8 +148,15 @@ enum OrbitMenus {
     }
 
 
+    static func pdfConvertMenu(_ files: [URL]) -> OrbitMenu {
+        let items = PDFConvertFormat.allCases.map {
+            OrbitItem.format($0.label, .pdfConvert($0), unavailable: $0.unavailableReason)
+        }
+        return OrbitMenu(items: items, hubSymbol: files.count > 1 ? "doc.on.doc.fill" : "doc.richtext.fill", files: files, noun: "PDFs")
+    }
+
     static func pdfMenu(_ files: [URL]) -> OrbitMenu {
-        let items = PDFAction.allCases.map { a in
+        let items = PDFAction.toolsRing.map { a in
             OrbitItem(id: 0, title: a.title, caption: a.caption, symbol: a.symbol, command: .pdf(a),
                       enabled: a.isEnabled(fileCount: files.count), disabledHint: a.disabledHint)
         }

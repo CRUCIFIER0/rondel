@@ -34,6 +34,8 @@ enum PDFWorker {
         case .text:     return "Extracting text…"
         case .protect:  return "Encrypting…"
         case .unlock:   return "Unlocking…"
+        case .metadata: return "Removing metadata…"
+        case .organize: return "Opening…"
         }
     }
 
@@ -48,6 +50,8 @@ enum PDFWorker {
         case .text:     return try extractText(files)
         case .protect:  return try perFile(files, verb: "Protected") { try [protect($0, password: password ?? "")] }
         case .unlock:   return try perFile(files, verb: "Unlocked") { try [unlock($0, password: password ?? "")] }
+        case .metadata: return try perFile(files, verb: "Removed metadata from") { try [stripMetadata($0)] }
+        case .organize: throw WorkError("Organize opens a window") // handled by the app, not the worker
         }
     }
 
@@ -182,6 +186,20 @@ enum PDFWorker {
         }
         let words = joined.split { $0.isWhitespace || $0.isNewline }.count
         return WorkResult(message: "\(words) words saved & copied", outputs: outputs)
+    }
+
+    /// Drops title/author/subject/keywords/creator and XMP; PDFKit only re-adds a Producer string.
+    private static func stripMetadata(_ url: URL) throws -> URL {
+        let doc = try open(url)
+        doc.documentAttributes = [:]
+        let clean = PDFDocument() // rebuilding also leaves the old XMP metadata stream behind
+        for i in 0..<doc.pageCount {
+            if let p = doc.page(at: i)?.copy() as? PDFPage { clean.insert(p, at: clean.pageCount) }
+        }
+        clean.documentAttributes = [:]
+        let out = uniqueURL(url, suffix: "no metadata")
+        guard clean.write(to: out) else { throw Failure.writeFailed(out.lastPathComponent) }
+        return out
     }
 
     private static func protect(_ url: URL, password: String) throws -> URL {
