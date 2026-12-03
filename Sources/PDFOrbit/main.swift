@@ -1,0 +1,210 @@
+import AppKit
+import ApplicationServices
+import ServiceManagement
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private var statusItem: NSStatusItem!
+    private var permissionTimer: Timer?
+    private let workQueue = DispatchQueue(label: "pdforbit.work", qos: .userInitiated)
+
+    func applicationDidFinishLaunching(_ note: Notification) {
+        setupStatusItem()
+
+        EventTap.shared.onTrigger = { [weak self] p, kind in self?.handleTrigger(at: p, kind: kind) }
+        EventTap.shared.onTriggerRelease = { _ in RadialMenuController.shared.triggerReleased() }
+        RadialMenuController.shared.onCommand = { [weak self] cmd, files, p in self?.perform(cmd, files: files, at: p) }
+
+        // `--demo [--cmd] file…` pops the menu at screen centre (UI preview without the event tap).
+        if let i = CommandLine.arguments.firstIndex(of: "--demo") {
+            var args = Array(CommandLine.arguments[(i + 1)...])
+            let kind: TriggerKind = args.first == "--cmd" ? .command : .shift
+            if kind == .command { args.removeFirst() }
+            let files = (args.isEmpty ? ["/Demo.pdf"] : args).map { URL(fileURLWithPath: $0) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                if let menu = OrbitMenus.menu(for: files, trigger: kind) {
+                    RadialMenuController.shared.show(menu, atCG: Self.screenCenterCG)
+                }
+            }
+            return
+        }
+
+        startWhenTrusted()
+    }
+
+    // MARK: Permissions
+
+    private func startWhenTrusted() {
+        Log.write("launch: trusted=\(AXIsProcessTrusted()) bundle=\(Bundle.main.bundlePath)")
+        let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        if AXIsProcessTrustedWithOptions(opts), EventTap.shared.start() { return }
+        permissionTimer?.invalidate()
+        permissionTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] t in
+            if AXIsProcessTrusted(), EventTap.shared.start() {
+                t.invalidate()
+                self?.permissionTimer = nil
+                Toast.shared.flash("PDF Orbit is ready — ⇧ or ⌘ + right-click any file",
+                                   symbol: "sparkles", tint: .accentColor, at: Self.screenCenterCG)
+            }
+        }
+    }
+
+    // MARK: Trigger flow
+
+    private func handleTrigger(at p: CGPoint, kind: TriggerKind) {
+        Log.write("trigger \(kind) at \(p)")
+        // 1. If the item under the pointer is already part of the selection, keep a multi-selection intact.
+        let before = (try? FinderBridge.selectedURLs().get()) ?? []
+        let hit = FinderBridge.inspect(at: p)
+        let selectedNames = Set(before.flatMap { [$0.lastPathComponent, $0.deletingPathExtension().lastPathComponent] })
+        let pointerOnSelection = hit.isSelected || !hit.labels.isDisjoint(with: selectedNames)
+        Log.write("  selection before=\(before.map(\.lastPathComponent)) hit.selected=\(hit.isSelected) onSelection=\(pointerOnSelection)")
+
+        if pointerOnSelection, let menu = OrbitMenus.menu(for: before, trigger: kind) {
+            show(menu, at: p)
+            return
+        }
+
+        // 2. Otherwise select what's under the pointer, exactly like a normal right-click would.
+        FinderBridge.postLeftClick(at: p)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { [weak self] in
+            let sel = FinderBridge.selectedURLs()
+            Log.write("  selection after click=\(sel)")
+            switch sel {
+            case .success(let urls):
+                if let menu = OrbitMenus.menu(for: urls, trigger: kind) {
+                    self?.show(menu, at: p)
+                } else {
+                    // Not a PDF or image: hand the click back to Finder so its regular context menu appears.
+                    FinderBridge.replayRightClick(at: p)
+                }
+            case .failure(.notAuthorized):
+                Toast.shared.flash("Allow PDF Orbit to control Finder (Privacy → Automation)",
+                                   symbol: "hand.raised.fill", tint: .orange, at: p)
+                Self.openPrivacy("Privacy_Automation")
+            case .failure:
+                FinderBridge.replayRightClick(at: p)
+            }
+        }
+    }
+
+    private func show(_ menu: OrbitMenu, at p: CGPoint) {
+        Log.write("  show menu: \(menu.items.count) items for \(menu.files.count) file(s)")
+        RadialMenuController.shared.show(menu, atCG: p)
+    }
+
+    // MARK: Actions
+
+    private func perform(_ command: OrbitCommand, files: [URL], at p: CGPoint) {
+        guard let options = Workers.options(for: command, files: files) else { return } // cancelled
+        Toast.shared.showWorking(Workers.progress(command, files: files), at: p)
+        workQueue.async {
+            let result: WorkResult
+            do { result = try Workers.run(command, files: files, options: options) }
+            catch { result = WorkResult(message: error.localizedDescription, isError: true) }
+            Log.write("\(command.cliName) → \(result.isError ? "ERROR " : "")\(result.message)")
+            DispatchQueue.main.async {
+                if result.isError { NSSound(named: "Funk")?.play() } else { NSSound(named: "Pop")?.play() }
+                Toast.shared.finish(result, tint: command.tint)
+            }
+        }
+    }
+
+    // MARK: Status item
+
+    private func setupStatusItem() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem.button?.image = NSImage(systemSymbolName: "circle.circle", accessibilityDescription: "PDF Orbit")
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        for line in ["⇧ Right-click a file  ·  convert", "⌘ Right-click a file  ·  file tools"] {
+            let header = NSMenuItem(title: line, action: nil, keyEquivalent: "")
+            header.isEnabled = false
+            menu.addItem(header)
+        }
+        menu.addItem(.separator())
+
+        if EventTap.shared.isRunning {
+            let ok = NSMenuItem(title: "Active", action: nil, keyEquivalent: "")
+            ok.image = NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: nil)
+            ok.isEnabled = false
+            menu.addItem(ok)
+        } else {
+            let fix = NSMenuItem(title: "Grant Accessibility Access…", action: #selector(openAccessibility), keyEquivalent: "")
+            fix.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)
+            fix.target = self
+            menu.addItem(fix)
+        }
+
+        let login = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
+        login.target = self
+        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        menu.addItem(login)
+
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Quit PDF Orbit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+    }
+
+    @objc private func openAccessibility() { Self.openPrivacy("Privacy_Accessibility") }
+
+    @objc private func toggleLogin() {
+        do {
+            if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
+            else { try SMAppService.mainApp.register() }
+        } catch {
+            NSSound.beep()
+        }
+    }
+
+    private static func openPrivacy(_ anchor: String) {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    private static var screenCenterCG: CGPoint {
+        let f = NSScreen.main?.frame ?? .zero
+        return RadialMenuController.cgPoint(fromAppKit: CGPoint(x: f.midX, y: f.midY))
+    }
+}
+
+// Headless mode for scripting/testing:
+//   PDFOrbit --cli <command> [--password pw] [--choice N] [--range start end] file…
+//   PDFOrbit --cli list        (prints every command name)
+if CommandLine.arguments.count > 2, CommandLine.arguments[1] == "--cli" {
+    var args = Array(CommandLine.arguments.dropFirst(2))
+    let name = args.removeFirst()
+    if name == "list" { OrbitCommand.all.forEach { print($0.cliName) }; exit(0) }
+    var options = ActionOptions.none
+    if let i = args.firstIndex(of: "--password"), i + 1 < args.count {
+        options = .password(args[i + 1]); args.removeSubrange(i...i + 1)
+    }
+    if let i = args.firstIndex(of: "--choice"), i + 1 < args.count, let n = Int(args[i + 1]) {
+        options = .choice(n); args.removeSubrange(i...i + 1)
+    }
+    if let i = args.firstIndex(of: "--range"), i + 2 < args.count,
+       let s = Double(args[i + 1]), let e = Double(args[i + 2]) {
+        options = .range(start: s, end: e); args.removeSubrange(i...i + 2)
+    }
+    guard let command = OrbitCommand.all.first(where: { $0.cliName == name }) else {
+        print("Unknown command \(name) — try: --cli list"); exit(2)
+    }
+    _ = NSApplication.shared // text-system PDF rendering needs an app object
+    do {
+        let r = try Workers.run(command, files: args.map { URL(fileURLWithPath: $0) }, options: options)
+        print(r.isError ? "Error: \(r.message)" : r.message); r.outputs.forEach { print("  → \($0.path)") }
+        exit(r.isError ? 1 : 0)
+    } catch {
+        print("Error: \(error.localizedDescription)"); exit(1)
+    }
+}
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()
