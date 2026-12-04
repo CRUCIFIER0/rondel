@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    
+    <filter id="dropShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#7c2d12" flood-opacity="0.22" />
+    </filter>
+
+    
+    <linearGradient id="outerRingGrad" x1="15%" y1="8%" x2="85%" y2="92%">
+      <stop offset="0%" stop-color="#ff8c2b" />
+      <stop offset="48%" stop-color="#ff5e2b" />
+      <stop offset="100%" stop-color="#eb3d3b" />
+    </linearGradient>
+
+    
+    <linearGradient id="brassGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f5ba78" />
+      <stop offset="50%" stop-color="#cf8244" />
+      <stop offset="100%" stop-color="#9e5324" />
+    </linearGradient>
+
+    
+    <linearGradient id="peachRingGrad" x1="18%" y1="10%" x2="82%" y2="90%">
+      <stop offset="0%" stop-color="#ffb84d" />
+      <stop offset="100%" stop-color="#ff771c" />
+    </linearGradient>
+
+    
+    <linearGradient id="coralRingGrad" x1="18%" y1="12%" x2="82%" y2="88%">
+      <stop offset="0%" stop-color="#ff7a5c" />
+      <stop offset="100%" stop-color="#f0433a" />
+    </linearGradient>
+
+    
+    <radialGradient id="coreGrad" cx="44%" cy="36%" r="62%">
+      <stop offset="0%" stop-color="#ffcf56" />
+      <stop offset="58%" stop-color="#ff7a1a" />
+      <stop offset="100%" stop-color="#dc3c1e" />
+    </radialGradient>
+
+    
+    <radialGradient id="centerButtonGrad" cx="38%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#ffe07d" />
+      <stop offset="65%" stop-color="#ff6d14" />
+      <stop offset="100%" stop-color="#c93014" />
+    </radialGradient>
+
+    
+    <linearGradient id="glassSheen" x1="18%" y1="4%" x2="72%" y2="78%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.58" />
+      <stop offset="42%" stop-color="#ffffff" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0" />
+    </linearGradient>
+
+    
+    <clipPath id="roundelClip">
+      <circle cx="256" cy="256" r="216" />
+    </clipPath>
+  </defs>
+
+  
+  <rect width="512" height="512" fill="#f5f4f0" />
+
+  
+  <g filter="url(#dropShadow)">
+    
+    <circle cx="256" cy="256" r="216" fill="url(#outerRingGrad)" />
+    <circle cx="256" cy="256" r="214" fill="none" stroke="#ffbe7d" stroke-width="3" opacity="0.85" />
+
+    
+    <circle cx="256" cy="256" r="176" fill="url(#brassGrad)" />
+    <circle cx="256" cy="256" r="172" fill="#2b1206" opacity="0.12" />
+
+    
+    <circle cx="256" cy="256" r="168" fill="url(#peachRingGrad)" />
+
+    
+    <circle cx="256" cy="256" r="138" fill="url(#coralRingGrad)" />
+    <g fill="none" stroke="#ff9e85" stroke-linecap="round" stroke-width="6.5" opacity="0.8">
+      <path d="M 152 192 A 124 124 0 0 1 224 136" />
+      <path d="M 288 136 A 124 124 0 0 1 360 192" />
+      <path d="M 360 320 A 124 124 0 0 1 288 376" />
+      <path d="M 224 376 A 124 124 0 0 1 152 320" />
+    </g>
+
+    
+    <g stroke="#9e2416" stroke-width="3" stroke-linecap="round" opacity="0.42">
+      <line x1="138" y1="256" x2="152" y2="256" />
+      <line x1="360" y1="256" x2="374" y2="256" />
+      <line x1="256" y1="138" x2="256" y2="152" />
+      <line x1="256" y1="360" x2="256" y2="374" />
+    </g>
+
+    
+    <circle cx="256" cy="256" r="112" fill="url(#brassGrad)" />
+
+    
+    <circle cx="256" cy="256" r="105" fill="url(#coreGrad)" />
+
+    
+    <g fill="none" stroke="#ffe18c" stroke-linecap="round" stroke-width="11.5" opacity="0.88">
+      <path d="M 182 226 A 80 80 0 0 1 248 176" />
+      <path d="M 278 180 A 80 80 0 0 1 330 248" />
+      <path d="M 326 284 A 80 80 0 0 1 262 336" />
+      <path d="M 226 330 A 80 80 0 0 1 180 264" />
+    </g>
+
+    
+    <circle cx="256" cy="256" r="46" fill="#8f210b" opacity="0.28" transform="translate(0, 3)" />
+    <circle cx="256" cy="256" r="45" fill="url(#centerButtonGrad)" />
+    <ellipse cx="246" cy="236" rx="19" ry="10.5" transform="rotate(-22 246 236)" fill="#fff7db" opacity="0.8" />
+
+    
+    <g clip-path="url(#roundelClip)">
+      <polygon points="310,20 440,20 260,492 130,492" fill="url(#glassSheen)" />
+    </g>
+  </g>
+</svg>

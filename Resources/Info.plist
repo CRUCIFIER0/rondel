@@ -6,6 +6,8 @@
 	<string>Rondel</string>
 	<key>CFBundleExecutable</key>
 	<string>Rondel</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.projectx.rondel</string>
 	<key>CFBundleName</key>
