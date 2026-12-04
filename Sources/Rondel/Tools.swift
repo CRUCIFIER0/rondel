@@ -11,7 +11,8 @@ struct WorkError: LocalizedError {
 enum ExternalTool: String {
     case ffmpeg, ffprobe, pandoc, soffice, cwebp
 
-    private static let searchDirs = [
+    /// Tools bundled inside Rondel.app come first, so the app works without Homebrew.
+    private static let searchDirs = [Bundle.main.resourceURL?.appendingPathComponent("bin").path].compactMap { $0 } + [
         "/opt/homebrew/bin", "/usr/local/bin",
         "/Applications/LibreOffice.app/Contents/MacOS",
     ]
@@ -54,8 +55,12 @@ enum AppCheck {
 
 enum Shell {
     /// Runs a program to completion. Output goes through temp files so big stderr streams (ffmpeg) can't deadlock.
+    /// Runs a program to completion. Output goes through temp files so big stderr streams (ffmpeg) can't deadlock.
+    /// `onLine` streams stdout line by line instead (used for ffmpeg progress).
+    /// The process is attached to the current Job, so Cancel terminates it.
     @discardableResult
-    static func run(_ executable: String, _ args: [String], cwd: URL? = nil, stdout: URL? = nil) throws -> String {
+    static func run(_ executable: String, _ args: [String], cwd: URL? = nil, stdout: URL? = nil,
+                    onLine: ((String) -> Void)? = nil) throws -> String {
         let tmp = FileOps.tempDir()
         defer { try? FileManager.default.removeItem(at: tmp) }
         let outURL = stdout ?? tmp.appendingPathComponent("out")
@@ -68,15 +73,38 @@ enum Shell {
         p.arguments = args
         if let cwd { p.currentDirectoryURL = cwd }
         p.standardInput = FileHandle.nullDevice
-        p.standardOutput = try FileHandle(forWritingTo: outURL)
+        var pipe: Pipe?
+        if let onLine {
+            let pp = Pipe()
+            var buffer = Data()
+            pp.fileHandleForReading.readabilityHandler = { handle in
+                let chunk = handle.availableData
+                guard !chunk.isEmpty else { return }
+                buffer.append(chunk)
+                while let nl = buffer.firstIndex(of: 0x0A) {
+                    let line = String(decoding: buffer[buffer.startIndex..<nl], as: UTF8.self)
+                    buffer.removeSubrange(buffer.startIndex...nl)
+                    onLine(line)
+                }
+            }
+            p.standardOutput = pp
+            pipe = pp
+        } else {
+            p.standardOutput = try FileHandle(forWritingTo: outURL)
+        }
         p.standardError = try FileHandle(forWritingTo: errURL)
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
         p.environment = env
+        try Job.checkCancelled()
         try p.run()
+        Job.current?.attach(p)
         p.waitUntilExit()
+        Job.current?.attach(nil)
+        pipe?.fileHandleForReading.readabilityHandler = nil
+        if Job.current?.isCancelled == true { throw CancelledError() }
 
-        let out = stdout == nil ? ((try? String(contentsOf: outURL, encoding: .utf8)) ?? "") : ""
+        let out = stdout == nil && onLine == nil ? ((try? String(contentsOf: outURL, encoding: .utf8)) ?? "") : ""
         if p.terminationStatus != 0 {
             let err = (try? String(contentsOf: errURL, encoding: .utf8)) ?? ""
             let line = err.split(separator: "\n").last(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty })
@@ -174,6 +202,7 @@ enum ActionOptions {
     case password(String)
     case choice(Int)
     case range(start: Double, end: Double)
+    case text(String)
 }
 
 enum Prompt {
@@ -237,6 +266,14 @@ enum Prompt {
         let parts = text.trimmingCharacters(in: .whitespaces).split(separator: ":").map { Double($0) }
         guard !parts.isEmpty, parts.allSatisfy({ $0 != nil }) else { return nil }
         return parts.reduce(0) { $0 * 60 + $1! }
+    }
+
+    static func inform(_ title: String, _ message: String) {
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.runModal()
     }
 
     static func password(title: String, info: String, confirm: Bool) -> String? {

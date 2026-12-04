@@ -161,13 +161,26 @@ enum MediaWorker {
         return p
     }
 
-    private static func ffmpeg(_ args: [String]) throws {
-        try Shell.run(try ExternalTool.ffmpeg.require(), ["-hide_banner", "-nostdin", "-loglevel", "error", "-n"] + args)
+    /// Runs ffmpeg, streaming its `-progress` output into the current Job's progress.
+    /// Expected length: the `-t` value if given, else the first input's duration (or `expected`).
+    private static func ffmpeg(_ args: [String], expected: Double? = nil) throws {
+        var total = expected ?? 0
+        if total <= 0, let t = args.firstIndex(of: "-t"), t + 1 < args.count { total = Double(args[t + 1]) ?? 0 }
+        if total <= 0, let i = args.firstIndex(of: "-i"), i + 1 < args.count {
+            total = (try? probe(URL(fileURLWithPath: args[i + 1])).duration) ?? 0
+        }
+        let job = Job.current
+        try Shell.run(try ExternalTool.ffmpeg.require(),
+                      ["-hide_banner", "-nostdin", "-loglevel", "error", "-n", "-progress", "pipe:1", "-nostats"] + args,
+                      onLine: { line in
+                          guard total > 0, line.hasPrefix("out_time_us="), let us = Double(line.dropFirst(12)) else { return }
+                          job?.report(us / 1_000_000 / total)
+                      })
     }
 
     /// Runs ffmpeg into `out`, removing a half-written file on failure.
-    private static func ffmpeg(_ args: [String], out: URL) throws {
-        do { try ffmpeg(args + [out.path]) }
+    private static func ffmpeg(_ args: [String], out: URL, expected: Double? = nil) throws {
+        do { try ffmpeg(args + [out.path], expected: expected) }
         catch { try? FileManager.default.removeItem(at: out); throw error }
     }
 
@@ -316,7 +329,7 @@ enum MediaWorker {
             let out = FileOps.sibling(url, suffix: "\(s.formatted())×", ext: "mp4")
             var args = input + ["-map", "0:v:0", "-filter:v", "setpts=PTS/\(s)"] + h264
             if p.hasAudio { args += ["-map", "0:a:0", "-filter:a", atempoChain(s), "-c:a", "aac", "-b:a", "192k"] }
-            try ffmpeg(args + ["-movflags", "+faststart"], out: out)
+            try ffmpeg(args + ["-movflags", "+faststart"], out: out, expected: p.duration / s)
             return out
 
         case .snapshot:
@@ -428,7 +441,10 @@ enum MediaWorker {
         let ci = CIContext()
         var boxes: [CGRect] = []
         var frame = 0, framesWithFaces = 0
+        let totalFrames = max(1, CMTimeGetSeconds(asset.duration) * Double(track.nominalFrameRate))
         while let sample = output.copyNextSampleBuffer() {
+            if Job.current?.isCancelled == true { reader.cancelReading(); writer.cancelWriting(); throw CancelledError() }
+            Job.current?.report(Double(frame) / totalFrames)
             guard let buffer = CMSampleBufferGetImageBuffer(sample) else { continue }
             let time = CMSampleBufferGetPresentationTimeStamp(sample)
             let image = CIImage(cvPixelBuffer: buffer)
@@ -594,8 +610,8 @@ enum MediaWorker {
         return ["fuck", "shit", "cunt"].contains { w.contains($0) }
     }
 
-    private static func bleep(_ url: URL, format: MediaFormat, duration: Double) throws -> (URL, String?) {
-        // Permission
+    /// On-device speech-to-text for any audio/video file. Asks for Speech Recognition permission once.
+    static func transcribe(_ url: URL, duration: Double? = nil) throws -> [SFTranscriptionSegment] {
         var status = SFSpeechRecognizer.authorizationStatus()
         if status == .notDetermined {
             let s = DispatchSemaphore(value: 0)
@@ -609,6 +625,7 @@ enum MediaWorker {
             throw WorkError("Speech recognition isn't available")
         }
         recognizer.queue = OperationQueue()
+        let length = try duration ?? probe(url).duration
 
         // Recognizer reads what AVFoundation reads; hand it a temp M4A to be safe.
         let tmp = FileOps.tempDir()
@@ -617,20 +634,33 @@ enum MediaWorker {
         try ffmpeg(["-i", url.path, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "aac", "-b:a", "64k"], out: speech)
 
         let request = SFSpeechURLRecognitionRequest(url: speech)
-        request.shouldReportPartialResults = false
+        request.shouldReportPartialResults = true
         request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
-        request.addsPunctuation = false
+        request.addsPunctuation = true
 
         var segments: [SFTranscriptionSegment] = []
         var failure: Error?
         let done = DispatchSemaphore(value: 0)
+        let job = Job.current
         let task = recognizer.recognitionTask(with: request) { result, error in
-            if let result, result.isFinal { segments = result.bestTranscription.segments; done.signal() }
-            else if let error { failure = error; done.signal() }
+            if let result {
+                if let last = result.bestTranscription.segments.last, length > 0 {
+                    job?.report((last.timestamp + last.duration) / length)
+                }
+                if result.isFinal { segments = result.bestTranscription.segments; done.signal() }
+            } else if let error { failure = error; done.signal() }
         }
-        if done.wait(timeout: .now() + max(120, duration * 2)) == .timedOut { task.cancel(); throw WorkError("Speech recognition timed out") }
+        let deadline = Date().addingTimeInterval(max(120, length * 2))
+        while done.wait(timeout: .now() + 0.25) == .timedOut {
+            if job?.isCancelled == true { task.cancel(); throw CancelledError() }
+            if Date() > deadline { task.cancel(); throw WorkError("Speech recognition timed out") }
+        }
         if let failure, segments.isEmpty { throw WorkError("Couldn't transcribe: \(failure.localizedDescription)") }
+        return segments
+    }
 
+    private static func bleep(_ url: URL, format: MediaFormat, duration: Double) throws -> (URL, String?) {
+        let segments = try transcribe(url, duration: duration)
         let hits = segments.filter { isProfane($0.substring) }
         guard !hits.isEmpty else { throw WorkError("No profanity found") }
 

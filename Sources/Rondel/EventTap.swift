@@ -59,10 +59,10 @@ final class EventTap {
             guard event.getIntegerValueField(.eventSourceUserData) != kOrbitSyntheticMarker else { break }
             let flags = event.flags
             Log.write("rightMouseDown at \(event.location) flags=0x\(String(flags.rawValue, radix: 16)) shift=\(flags.contains(.maskShift))")
-            let shift = flags.contains(.maskShift), cmd = flags.contains(.maskCommand)
-            let others = flags.contains(.maskAlternate) || flags.contains(.maskControl)
-            guard !others, shift != cmd else { break } // exactly one of ⇧ / ⌘
-            let kind: TriggerKind = shift ? .shift : .command
+            let shift = flags.contains(.maskShift), cmd = flags.contains(.maskCommand), opt = flags.contains(.maskAlternate)
+            // Exactly one of ⇧ / ⌘ / ⌥ (Control-click is Finder's own right-click, so leave it alone).
+            guard !flags.contains(.maskControl), [shift, cmd, opt].filter({ $0 }).count == 1 else { break }
+            let kind: TriggerKind = shift ? .shift : cmd ? .command : .option
             let location = event.location
             guard FinderBridge.finderOwnsWindow(at: location) else { Log.write("  not over Finder → pass through"); break }
             Log.write("  over Finder → swallowing")

@@ -6,6 +6,15 @@ struct WorkResult {
     var message: String
     var outputs: [URL] = []
     var isError = false
+    /// Per-file failures inside an action that processes many files itself (e.g. folder batch convert).
+    var failures: [WorkFailure] = []
+    /// How many inputs were processed, when the action counts its own (folder batch convert).
+    var processedCount: Int?
+}
+
+struct WorkFailure: Codable, Hashable {
+    var file: String
+    var reason: String
 }
 
 enum PDFWorker {

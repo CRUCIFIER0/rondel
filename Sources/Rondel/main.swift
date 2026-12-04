@@ -5,7 +5,6 @@ import ServiceManagement
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var permissionTimer: Timer?
-    private let workQueue = DispatchQueue(label: "rondel.work", qos: .userInitiated)
 
     func applicationDidFinishLaunching(_ note: Notification) {
         setupStatusItem()
@@ -28,6 +27,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
 
+        // First run (or permissions missing): show the guide instead of a bare system prompt.
+        if !OnboardingWindow.isComplete || !AXIsProcessTrusted() {
+            OnboardingWindow.show()
+        }
         startWhenTrusted()
     }
 
@@ -35,15 +38,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func startWhenTrusted() {
         Log.write("launch: trusted=\(AXIsProcessTrusted()) bundle=\(Bundle.main.bundlePath)")
-        let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        if AXIsProcessTrustedWithOptions(opts), EventTap.shared.start() { return }
+        if AXIsProcessTrusted(), EventTap.shared.start() { return }
         permissionTimer?.invalidate()
         permissionTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] t in
             if AXIsProcessTrusted(), EventTap.shared.start() {
                 t.invalidate()
                 self?.permissionTimer = nil
-                Toast.shared.flash("Rondel is ready — ⇧ or ⌘ + right-click any file",
-                                   symbol: "sparkles", tint: .accentColor, at: Self.screenCenterCG)
+                if !OnboardingWindow.isVisible {
+                    Toast.shared.flash("Rondel is ready — ⇧, ⌘ or ⌥ + right-click any file",
+                                       symbol: "sparkles", tint: .accentColor, at: Self.screenCenterCG)
+                }
             }
         }
     }
@@ -95,21 +99,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: Actions
 
     private func perform(_ command: OrbitCommand, files: [URL], at p: CGPoint) {
-        if command == .pdf(.organize) { // interactive: opens a window instead of running a job
-            do { try OrganizerWindow.show(files) }
-            catch { Toast.shared.flash(error.localizedDescription, symbol: "exclamationmark.triangle.fill", tint: .orange, at: p) }
-            return
-        }
+        if Workers.runInteractive(command, files: files, at: p) { return } // instant / opens a window
         guard let options = Workers.options(for: command, files: files) else { return } // cancelled
-        Toast.shared.showWorking(Workers.progress(command, files: files), at: p)
-        workQueue.async {
-            let result: WorkResult
-            do { result = try Workers.run(command, files: files, options: options) }
-            catch { result = WorkResult(message: error.localizedDescription, isError: true) }
-            Log.write("\(command.cliName) → \(result.isError ? "ERROR " : "")\(result.message)")
+        let job = Job(command: command, files: files)
+        Toast.shared.showWorking(Workers.progress(command, files: files), at: p, job: job)
+        AppQueues.work.async {
+            let outcome = JobRunner.execute(job, options: options)
+            Log.write("\(command.cliName) → \(outcome.result.isError ? "ERROR " : "")\(outcome.result.message)")
             DispatchQueue.main.async {
-                if result.isError { NSSound(named: "Funk")?.play() } else { NSSound(named: "Pop")?.play() }
-                Toast.shared.finish(result, tint: command.tint)
+                let id = History.shared.record(job: job, outcome: outcome)
+                if !outcome.cancelled {
+                    NSSound(named: outcome.result.isError ? "Funk" : "Pop")?.play()
+                }
+                Toast.shared.finish(outcome.result, tint: command.tint, historyID: id, failures: outcome.failures.count)
             }
         }
     }
@@ -126,7 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        for line in ["⇧ Right-click a file  ·  convert", "⌘ Right-click a file  ·  file tools"] {
+        for line in ["⇧ Right-click  ·  convert", "⌘ Right-click  ·  tools for that file type", "⌥ Right-click  ·  any file or folder"] {
             let header = NSMenuItem(title: line, action: nil, keyEquivalent: "")
             header.isEnabled = false
             menu.addItem(header)
@@ -145,6 +147,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(fix)
         }
 
+        let history = NSMenuItem(title: "History…", action: #selector(openHistory), keyEquivalent: "y")
+        history.target = self
+        history.image = NSImage(systemSymbolName: "clock.arrow.circlepath", accessibilityDescription: nil)
+        menu.addItem(history)
+
+        let guide = NSMenuItem(title: "Welcome Guide…", action: #selector(openGuide), keyEquivalent: "")
+        guide.target = self
+        guide.image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: nil)
+        menu.addItem(guide)
+        menu.addItem(.separator())
+
         menu.addItem(hoverSoundMenuItem())
 
         let login = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
@@ -155,6 +168,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Rondel", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
+
+    @objc private func openHistory() { HistoryWindow.show() }
+    @objc private func openGuide() { OnboardingWindow.show() }
 
     @objc private func openAccessibility() { Self.openPrivacy("Privacy_Accessibility") }
 
@@ -221,7 +237,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private static func openPrivacy(_ anchor: String) {
+    static func openPrivacy(_ anchor: String) {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") {
             NSWorkspace.shared.open(url)
         }
@@ -234,7 +250,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 }
 
 // Headless mode for scripting/testing:
-//   Rondel --cli <command> [--password pw] [--choice N] [--range start end] file…
+//   Rondel --cli <command> [--password pw] [--choice N] [--range start end] [--text t] [--cancel-after s] file…
 //   Rondel --cli list        (prints every command name)
 if CommandLine.arguments.count > 2, CommandLine.arguments[1] == "--cli" {
     var args = Array(CommandLine.arguments.dropFirst(2))
@@ -251,17 +267,26 @@ if CommandLine.arguments.count > 2, CommandLine.arguments[1] == "--cli" {
        let s = Double(args[i + 1]), let e = Double(args[i + 2]) {
         options = .range(start: s, end: e); args.removeSubrange(i...i + 2)
     }
+    if let i = args.firstIndex(of: "--text"), i + 1 < args.count {
+        options = .text(args[i + 1]); args.removeSubrange(i...i + 1)
+    }
+    var cancelAfter: Double?
+    if let i = args.firstIndex(of: "--cancel-after"), i + 1 < args.count {
+        cancelAfter = Double(args[i + 1]); args.removeSubrange(i...i + 1)
+    }
     guard let command = OrbitCommand.all.first(where: { $0.cliName == name }) else {
         print("Unknown command \(name) — try: --cli list"); exit(2)
     }
     _ = NSApplication.shared // text-system PDF rendering needs an app object
-    do {
-        let r = try Workers.run(command, files: args.map { URL(fileURLWithPath: $0) }, options: options)
-        print(r.isError ? "Error: \(r.message)" : r.message); r.outputs.forEach { print("  → \($0.path)") }
-        exit(r.isError ? 1 : 0)
-    } catch {
-        print("Error: \(error.localizedDescription)"); exit(1)
-    }
+    let job = Job(command: command, files: args.map { URL(fileURLWithPath: $0) })
+    if let cancelAfter { DispatchQueue.global().asyncAfter(deadline: .now() + cancelAfter) { job.cancel() } }
+    var lastShown = -1
+    job.onProgress = { p in let pct = Int(p * 100); if pct / 25 != lastShown / 25 { lastShown = pct; print("  progress \(pct)%") } }
+    let outcome = JobRunner.execute(job, options: options)
+    outcome.failures.forEach { print("  ✗ \(URL(fileURLWithPath: $0.file).lastPathComponent): \($0.reason)") }
+    let r = outcome.result
+    print(r.isError ? "Error: \(r.message)" : r.message); r.outputs.forEach { print("  → \($0.path)") }
+    exit(r.isError ? 1 : 0)
 }
 
 let app = NSApplication.shared

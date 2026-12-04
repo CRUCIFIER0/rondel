@@ -228,6 +228,15 @@ final class OrbitPanel: NSPanel {
 final class InputCatcherView: NSView {
     var onMouseDown: (() -> Void)?
     var onKeyDown: ((NSEvent) -> Void)?
+    var onHover: ((Bool) -> Void)? {
+        didSet {
+            trackingAreas.forEach(removeTrackingArea)
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                           owner: self, userInfo: nil))
+        }
+    }
+    override func mouseEntered(with event: NSEvent) { onHover?(true) }
+    override func mouseExited(with event: NSEvent) { onHover?(false) }
 
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

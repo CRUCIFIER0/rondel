@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Which modifier opened the menu.
-enum TriggerKind { case shift, command }
+enum TriggerKind { case shift, command, option }
 
 /// What a ring item does when chosen.
 enum OrbitCommand: Equatable {
@@ -19,6 +19,8 @@ enum OrbitCommand: Equatable {
     case subtitle(SubtitleFormat)
     case archive(ArchiveFormat)
     case extract
+    case file(FileTool)
+    case folder(FolderTool)
 
     static let accent = Color(red: 1.0, green: 0.30, blue: 0.16)
 
@@ -46,6 +48,65 @@ enum OrbitCommand: Equatable {
         case .subtitle(let f): "sub-\(f)"
         case .archive(let f):  "archive-\(f)"
         case .extract:         "extract"
+        case .file(let t):     "file-\(t.rawValue)"
+        case .folder(let t):   "folder-\(t.rawValue)"
+        }
+    }
+
+    /// Human name, used by History.
+    var title: String {
+        switch self {
+        case .pdf(let a):        a.title
+        case .pdfConvert(let f): "PDF to \(f.label)"
+        case .convert(let f):    "Convert to \(f.label)"
+        case .image(let t):      t.title
+        case .media(let f):      "Convert to \(f.label)"
+        case .video(let t):      "Video: \(t.title)"
+        case .audio(let t):      "Audio: \(t.title)"
+        case .doc(let f):        "Convert to \(f.label)"
+        case .slides(let f):     "Slides to \(f.label)"
+        case .sheet(let f):      "Convert to \(f.label)"
+        case .subtitle(let f):   "Convert to \(f.label)"
+        case .archive(let f):    "Repack as \(f.label)"
+        case .extract:           "Extract Archive"
+        case .file(let t):       t.title
+        case .folder(let t):     t.title
+        }
+    }
+
+    /// Verb for batch summaries: "Converted 48 photos".
+    var batchVerb: String {
+        switch self {
+        case .pdfConvert, .convert, .media, .doc, .slides, .sheet, .subtitle, .archive: "Converted"
+        case .pdf(.compress), .image(.compress), .video(.compress), .audio(.compress): "Compressed"
+        case .pdf(.metadata), .image(.stripMetadata), .video(.metadata), .audio(.metadata): "Cleaned"
+        case .pdf(.rotate), .image(.rotate): "Rotated"
+        case .pdf(.split), .video(.split): "Split"
+        case .image(.resize): "Resized"
+        case .image(.removeBackground): "Cut out"
+        case .extract: "Extracted"
+        case .file(.summarize): "Summarized"
+        case .folder(.flatten): "Flattened"
+        default: "Processed"
+        }
+    }
+
+    /// Shrinking files is the point of these, so batch summaries mention space saved.
+    var reportsSavings: Bool {
+        switch self {
+        case .pdf(.compress), .image(.compress), .video(.compress), .audio(.compress), .convert, .media: true
+        default: false
+        }
+    }
+
+    /// Actions that take all the files at once (one output from many inputs).
+    var combinesFiles: Bool {
+        switch self {
+        case .pdf(.merge), .convert(.pdf), .file(.zip), .file(.hash), .file(.rename), .folder(.zip),
+             .folder(.rename), .folder(.batchConvert):
+            true
+        default:
+            false
         }
     }
 
@@ -54,6 +115,7 @@ enum OrbitCommand: Equatable {
             + MediaFormat.allCases.map { .media($0) } + VideoTool.allCases.map { .video($0) } + AudioTool.allCases.map { .audio($0) }
             + DocFormat.allCases.map { .doc($0) } + SlideFormat.allCases.map { .slides($0) } + SheetFormat.allCases.map { .sheet($0) }
             + SubtitleFormat.allCases.map { .subtitle($0) } + ArchiveFormat.allCases.map { .archive($0) } + [.extract]
+            + FileTool.allCases.map { .file($0) } + FolderTool.allCases.map { .folder($0) }
     }
 }
 
@@ -93,7 +155,7 @@ struct OrbitMenu {
 // MARK: - File classification
 
 enum FileKind: CaseIterable {
-    case pdf, image, video, audio, document, epub, presentation, spreadsheet, subtitle, archive, other
+    case pdf, image, video, audio, document, epub, presentation, spreadsheet, subtitle, archive, folder, other
 
     private static let table: [FileKind: Set<String>] = [
         .video: ["mp4", "m4v", "mov", "mkv", "webm", "avi", "wmv", "flv", "mpg", "mpeg", "3gp", "ts", "mts", "m2ts", "ogv"],
@@ -107,23 +169,65 @@ enum FileKind: CaseIterable {
     ]
 
     init(_ url: URL) {
+        let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+        if values?.isDirectory == true, values?.isPackage != true { self = .folder; return }
         let ext = url.pathExtension.lowercased()
         if ext == "pdf" { self = .pdf; return }
         if let kind = Self.table.first(where: { $0.value.contains(ext) })?.key { self = kind; return }
         if UTType(filenameExtension: ext)?.conforms(to: .image) == true { self = .image; return }
         self = .other
     }
+
+    /// Whether Summarize can read text from this kind.
+    var summarizable: Bool { [.pdf, .document, .epub, .subtitle, .audio, .video].contains(self) }
+
+    private var plural: String {
+        switch self {
+        case .pdf: "PDFs"; case .image: "photos"; case .video: "videos"; case .audio: "audio files"
+        case .document: "documents"; case .epub: "books"; case .presentation: "presentations"
+        case .spreadsheet: "spreadsheets"; case .subtitle: "subtitle files"; case .archive: "archives"
+        case .folder: "folders"; case .other: "files"
+        }
+    }
+    private var singular: String {
+        switch self {
+        case .pdf: "PDF"; case .image: "photo"; case .video: "video"; case .audio: "audio file"
+        case .document: "document"; case .epub: "book"; case .presentation: "presentation"
+        case .spreadsheet: "spreadsheet"; case .subtitle: "subtitle file"; case .archive: "archive"
+        case .folder: "folder"; case .other: "file"
+        }
+    }
+
+    /// "48 photos" style noun for a batch (falls back to "files" for mixed selections).
+    static func noun(for files: [URL], count: Int) -> String {
+        let kinds = Set(files.map(FileKind.init))
+        let kind = kinds.count == 1 ? kinds.first! : .other
+        return count == 1 ? kind.singular : kind.plural
+    }
+
+    static func noun(kindName: String, count: Int) -> String {
+        let kind = FileKind.allCases.first { "\($0)" == kindName } ?? .other
+        return count == 1 ? kind.singular : kind.plural
+    }
 }
 
 // MARK: - Menu builders
 
 enum OrbitMenus {
-    /// Picks the menu for the selection and modifier, or nil if nothing applies (Finder's own menu is shown).
+    /// Picks the menu for the selection and modifier, or nil if nothing is selected (Finder's own menu is shown).
+    /// ⇧ converts, ⌘ shows that type's tools, ⌥ shows the any-file ring (folder ring for folders).
     static func menu(for urls: [URL], trigger: TriggerKind) -> OrbitMenu? {
-        let groups = Dictionary(grouping: urls, by: FileKind.init).filter { $0.key != .other }
-        // Mixed selections go to whichever kind has the most files.
-        guard let (kind, files) = groups.max(by: { $0.value.count < $1.value.count }) else { return nil }
+        guard !urls.isEmpty else { return nil }
+        let kinds = urls.map(FileKind.init)
+        if kinds.allSatisfy({ $0 == .folder }) { return folderMenu(urls) }
+        if trigger == .option { return fileMenu(urls) }
+
+        let groups = Dictionary(grouping: urls, by: FileKind.init).filter { $0.key != .other && $0.key != .folder }
+        // Mixed selections go to whichever kind has the most files; unknown types get the any-file ring.
+        guard let (kind, files) = groups.max(by: { $0.value.count < $1.value.count }) else { return fileMenu(urls) }
         let shift = trigger == .shift
+        // Types with no dedicated tools show the any-file ring on ⌘.
+        if !shift, [.document, .epub, .presentation, .spreadsheet, .subtitle].contains(kind) { return fileMenu(files) }
 
         switch kind {
         case .pdf:          return shift ? pdfConvertMenu(files) : pdfMenu(files)
@@ -138,7 +242,7 @@ enum OrbitMenus {
         case .spreadsheet:  return sheetMenu(files)
         case .subtitle:     return subtitleMenu(files)
         case .archive:      return shift ? archiveMenu(files) : extractMenu(files)
-        case .other:        return nil
+        case .folder, .other: return fileMenu(files)
         }
     }
 
@@ -244,6 +348,28 @@ enum OrbitMenus {
             OrbitItem.format(f.label, .archive(f), unavailable: already(files, f, { ArchiveFormat(url: $0) }, label: f.label))
         }
         return OrbitMenu(items: items, hubSymbol: "archivebox.fill", files: files, noun: "archives")
+    }
+
+    /// Any-file ring. Summarize appears first when every file has readable text or speech.
+    static func fileMenu(_ files: [URL]) -> OrbitMenu {
+        let canSummarize = files.allSatisfy { FileKind($0).summarizable }
+        let tools = FileTool.allCases.filter { $0 != .summarize || canSummarize }
+        let items = tools.map { t -> OrbitItem in
+            var item = OrbitItem(id: 0, title: t.title, caption: t.caption, symbol: t.symbol, command: .file(t))
+            if t == .hash, files.contains(where: { FileKind($0) == .folder }) { item.enabled = false; item.disabledHint = "Can't hash folders" }
+            if t == .summarize, files.contains(where: { [.audio, .video].contains(FileKind($0)) }), !ExternalTool.ffmpeg.isAvailable {
+                item.enabled = false; item.disabledHint = ExternalTool.ffmpeg.installHint
+            }
+            return item
+        }
+        return OrbitMenu(items: items, hubSymbol: files.count > 1 ? "doc.on.doc" : "doc", files: files, noun: "items")
+    }
+
+    static func folderMenu(_ folders: [URL]) -> OrbitMenu {
+        let items = FolderTool.allCases.map { t in
+            OrbitItem(id: 0, title: t.title, caption: t.caption, symbol: t.symbol, command: .folder(t))
+        }
+        return OrbitMenu(items: items, hubSymbol: "folder.fill", files: folders, noun: "folders")
     }
 
     static func extractMenu(_ files: [URL]) -> OrbitMenu {

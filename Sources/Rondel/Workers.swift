@@ -28,6 +28,17 @@ enum Workers {
                                  options: MediaWorker.splitChoices).map { .choice($0) }
         case .audio(.channels):
             return Prompt.choose("Channels", "Choose how to remix the channels.", options: MediaWorker.channelChoices).map { .choice($0) }
+
+        case .file(.rename), .folder(.rename):
+            return Prompt.rename(files).map { .text($0) }
+        case .folder(.batchConvert):
+            let plans = FolderWorker.plans(for: files)
+            guard !plans.isEmpty else {
+                Prompt.inform("Nothing to convert", "These folders have no images, videos, audio, documents, PDFs or spreadsheets.")
+                return nil
+            }
+            return Prompt.choose("Convert everything inside", "Results go into a new folder next to this one, keeping sub-folders. Originals stay untouched.",
+                                 options: plans.map(\.label)).map { .text(plans[$0].key) }
         default:
             return ActionOptions.none
         }
@@ -48,7 +59,37 @@ enum Workers {
         case .subtitle(let f): return "Converting to \(f.label)…"
         case .archive(let f): return "Repacking as \(f.label)…"
         case .extract:        return "Extracting…"
+        case .file(.summarize):
+            return files.contains { [.audio, .video].contains(FileKind($0)) } ? "Transcribing & summarizing…" : "Summarizing…"
+        case .file(let t):    return "\(t.title)…"
+        case .folder(.batchConvert): return "Converting folder contents…"
+        case .folder(let t):  return "\(t.title)…"
         }
+    }
+
+    /// Actions that happen instantly or open UI on the main thread instead of running as a job.
+    /// Returns true if handled.
+    static func runInteractive(_ command: OrbitCommand, files: [URL], at p: CGPoint) -> Bool {
+        switch command {
+        case .pdf(.organize):
+            do { try OrganizerWindow.show(files) }
+            catch { Toast.shared.flash(error.localizedDescription, symbol: "exclamationmark.triangle.fill", tint: .orange, at: p) }
+        case .file(.copyPath), .folder(.copyPath):
+            Toast.shared.flash(FileTools.copyPath(files), symbol: "link", tint: OrbitCommand.accent, at: p)
+        case .file(.airdrop):
+            if !FileTools.airdrop(files) {
+                Toast.shared.flash("AirDrop isn't available", symbol: "exclamationmark.triangle.fill", tint: .orange, at: p)
+            }
+        case .file(.quickLook):
+            FileTools.quickLook(files)
+        case .file(.reveal):
+            NSWorkspace.shared.activateFileViewerSelecting(files)
+        case .folder(.largestFiles):
+            LargestFilesWindow.show(files, at: p)
+        default:
+            return false
+        }
+        return true
     }
 
     static func run(_ command: OrbitCommand, files: [URL], options: ActionOptions) throws -> WorkResult {
@@ -69,6 +110,18 @@ enum Workers {
         case .subtitle(let f): return try SubtitleWorker.convert(files, to: f)
         case .archive(let f):  return try ArchiveWorker.convert(files, to: f)
         case .extract:         return try ArchiveWorker.extract(files)
+        case .file(.summarize): return try Summarizer.run(files)
+        case .file(.zip), .folder(.zip): return try FileTools.zip(files)
+        case .file(.hash):     return try FileTools.hash(files)
+        case .file(.rename), .folder(.rename):
+            guard case .text(let pattern) = options else { throw WorkError("No name given") }
+            return try FileTools.rename(files, to: pattern)
+        case .folder(.batchConvert):
+            guard case .text(let plan) = options else { throw WorkError("Nothing chosen") }
+            return try FolderWorker.batchConvert(files, plan: plan)
+        case .folder(.flatten): return try FolderWorker.flatten(files[0])
+        case .file, .folder:
+            throw WorkError("This action runs from the ring")
         }
     }
 }
