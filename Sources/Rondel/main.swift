@@ -5,7 +5,7 @@ import ServiceManagement
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var permissionTimer: Timer?
-    private let workQueue = DispatchQueue(label: "pdforbit.work", qos: .userInitiated)
+    private let workQueue = DispatchQueue(label: "rondel.work", qos: .userInitiated)
 
     func applicationDidFinishLaunching(_ note: Notification) {
         setupStatusItem()
@@ -42,7 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if AXIsProcessTrusted(), EventTap.shared.start() {
                 t.invalidate()
                 self?.permissionTimer = nil
-                Toast.shared.flash("PDF Orbit is ready — ⇧ or ⌘ + right-click any file",
+                Toast.shared.flash("Rondel is ready — ⇧ or ⌘ + right-click any file",
                                    symbol: "sparkles", tint: .accentColor, at: Self.screenCenterCG)
             }
         }
@@ -78,7 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     FinderBridge.replayRightClick(at: p)
                 }
             case .failure(.notAuthorized):
-                Toast.shared.flash("Allow PDF Orbit to control Finder (Privacy → Automation)",
+                Toast.shared.flash("Allow Rondel to control Finder (Privacy → Automation)",
                                    symbol: "hand.raised.fill", tint: .orange, at: p)
                 Self.openPrivacy("Privacy_Automation")
             case .failure:
@@ -118,7 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "circle.circle", accessibilityDescription: "PDF Orbit")
+        statusItem.button?.image = NSImage(systemSymbolName: "circle.circle", accessibilityDescription: "Rondel")
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
@@ -153,7 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(login)
 
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit PDF Orbit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: "Quit Rondel", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
     @objc private func openAccessibility() { Self.openPrivacy("Privacy_Accessibility") }
@@ -234,8 +234,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 }
 
 // Headless mode for scripting/testing:
-//   PDFOrbit --cli <command> [--password pw] [--choice N] [--range start end] file…
-//   PDFOrbit --cli list        (prints every command name)
+//   Rondel --cli <command> [--password pw] [--choice N] [--range start end] file…
+//   Rondel --cli list        (prints every command name)
 if CommandLine.arguments.count > 2, CommandLine.arguments[1] == "--cli" {
     var args = Array(CommandLine.arguments.dropFirst(2))
     let name = args.removeFirst()

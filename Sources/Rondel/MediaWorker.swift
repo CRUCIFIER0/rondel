@@ -603,7 +603,7 @@ enum MediaWorker {
             s.wait()
         }
         guard status == .authorized else {
-            throw WorkError("Allow Speech Recognition for PDF Orbit in Privacy settings")
+            throw WorkError("Allow Speech Recognition for Rondel in Privacy settings")
         }
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")), recognizer.isAvailable else {
             throw WorkError("Speech recognition isn't available")

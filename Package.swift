@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "PDFOrbit",
+    name: "Rondel",
     platforms: [.macOS(.v26)],
     targets: [
         .executableTarget(
-            name: "PDFOrbit",
-            path: "Sources/PDFOrbit",
+            name: "Rondel",
+            path: "Sources/Rondel",
             swiftSettings: [.swiftLanguageMode(.v5)]
         )
     ]

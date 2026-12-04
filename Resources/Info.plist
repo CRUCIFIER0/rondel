@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>PDF Orbit</string>
+	<string>Rondel</string>
 	<key>CFBundleExecutable</key>
-	<string>PDFOrbit</string>
+	<string>Rondel</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.projectx.pdforbit</string>
+	<string>com.projectx.rondel</string>
 	<key>CFBundleName</key>
-	<string>PDF Orbit</string>
+	<string>Rondel</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -21,10 +21,10 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>PDF Orbit asks Finder which files you clicked, and asks Pages or Keynote to export documents.</string>
+	<string>Rondel asks Finder which files you clicked, and asks Pages or Keynote to export documents.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>PDF Orbit listens to audio on your Mac to find words to bleep.</string>
+	<string>Rondel listens to audio on your Mac to find words to bleep.</string>
 </dict>
 </plist>

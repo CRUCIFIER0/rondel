@@ -1,19 +1,19 @@
 #!/bin/zsh
-# Builds PDF Orbit.app, signs it, installs it to ~/Applications and (re)launches it.
+# Builds Rondel.app, signs it, installs it to ~/Applications and (re)launches it.
 #   ./build.sh            build + install + launch
 #   ./build.sh --no-run   build only (output in ./build)
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP_NAME="PDF Orbit"
+APP_NAME="Rondel"
 APP="build/$APP_NAME.app"
 
 swift build -c release
-BIN="$(swift build -c release --show-bin-path)/PDFOrbit"
+BIN="$(swift build -c release --show-bin-path)/Rondel"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/PDFOrbit"
+cp "$BIN" "$APP/Contents/MacOS/Rondel"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 [[ -f Resources/AppIcon.icns ]] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 
@@ -26,7 +26,7 @@ echo "Signed with: ${IDENTITY:-ad-hoc}"
 
 DEST="$HOME/Applications/$APP_NAME.app"
 mkdir -p "$HOME/Applications"
-pkill -x PDFOrbit 2>/dev/null || true
+pkill -x Rondel 2>/dev/null || true
 rm -rf "$DEST"
 cp -R "$APP" "$DEST"
 open "$DEST"

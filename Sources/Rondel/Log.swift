@@ -1,9 +1,9 @@
 import Foundation
 
-/// Appends to ~/Library/Logs/PDFOrbit.log (tail -f it while debugging).
+/// Appends to ~/Library/Logs/Rondel.log (tail -f it while debugging).
 enum Log {
-    static let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/PDFOrbit.log")
-    private static let queue = DispatchQueue(label: "pdforbit.log")
+    static let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Rondel.log")
+    private static let queue = DispatchQueue(label: "rondel.log")
     private static let fmt: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm:ss.SSS"; return f }()
 
     static func write(_ message: String) {

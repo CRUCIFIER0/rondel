@@ -229,7 +229,7 @@ enum PDFWorker {
         let plist: [String: Any] = [
             "Domains": ["Applications": true],
             "FilterType": 1,
-            "Name": "PDF Orbit Compress",
+            "Name": "Rondel Compress",
             "FilterData": ["ColorSettings": ["ImageSettings": [
                 "Compression Quality": 0.65,
                 "ImageCompression": "ImageJPEGCompress",
@@ -239,7 +239,7 @@ enum PDFWorker {
                 ],
             ]]],
         ]
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("PDFOrbitCompress.qfilter")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("RondelCompress.qfilter")
         guard (plist as NSDictionary).write(to: url, atomically: true) else { return nil }
         return QuartzFilter(url: url)
     }()
