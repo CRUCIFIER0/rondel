@@ -272,9 +272,11 @@ enum MediaWorker {
         for url in files {
             let p = try probe(url)
             let out = FileOps.sibling(url, suffix: "compressed", ext: "mp4")
-            let scale = max(p.width, p.height) > 1920 ? ["-vf", "scale='if(gt(iw,ih),min(1920,iw),-2)':'if(gt(iw,ih),-2,min(1920,ih))'"] : []
+            let edge = Prefs.videoMaxEdge
+            let scale = edge > 0 && max(p.width, p.height) > edge
+                ? ["-vf", "scale='if(gt(iw,ih),min(\(edge),iw),-2)':'if(gt(iw,ih),-2,min(\(edge),ih))'"] : []
             try ffmpeg(["-i", url.path, "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-preset", "medium",
-                        "-crf", "28", "-pix_fmt", "yuv420p"] + scale + ["-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart"],
+                        "-crf", String(Prefs.videoCompression.videoCRF), "-pix_fmt", "yuv420p"] + scale + ["-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart"],
                        out: out)
             let b = FileOps.size(url), a = FileOps.size(out)
             if a >= b { try? FileManager.default.removeItem(at: out); continue }
@@ -522,10 +524,10 @@ enum MediaWorker {
         var outputs: [URL] = []
         for url in files {
             var f = sameFormat(url)
-            var bitrate = "96k"
+            var bitrate = "\(Prefs.audioBitrate)k"
             switch f {
             case .wav, .aiff, .flac: f = .m4a; bitrate = "160k" // lossless → good AAC
-            case .opus: bitrate = "64k"
+            case .opus: bitrate = "\(max(Prefs.audioBitrate * 2 / 3, 32))k" // Opus sounds as good at ~⅔ the bitrate
             default: break
             }
             let out = FileOps.sibling(url, suffix: "compressed", ext: f.ext)

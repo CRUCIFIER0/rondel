@@ -72,8 +72,10 @@ enum PDFWorker {
         for url in files {
             let doc = try open(url)
             let out = uniqueURL(url, suffix: "compressed")
-            var options: [PDFDocumentWriteOption: Any] = [.saveImagesAsJPEGOption: true, .optimizeImagesForScreenOption: true]
-            if let filter = compressionFilter { options[PDFDocumentWriteOption(rawValue: "QuartzFilter")] = filter }
+            // The Quartz filter applies the chosen strength. PDFKit's own "optimize for screen" overrides it
+            // unpredictably, so it's only a fallback if the filter can't be created.
+            let options: [PDFDocumentWriteOption: Any] = compressionFilter.map { [PDFDocumentWriteOption(rawValue: "QuartzFilter"): $0] }
+                ?? [.saveImagesAsJPEGOption: true, .optimizeImagesForScreenOption: true]
             guard doc.write(to: out, withOptions: options) else { throw Failure.writeFailed(out.lastPathComponent) }
             let b = fileSize(url), a = fileSize(out)
             if a >= b {
@@ -234,24 +236,26 @@ enum PDFWorker {
     }
 
     /// Quartz filter: re-encode images as JPEG (q 0.65) and downsample to ~150 dpi — readable, much smaller.
-    private static let compressionFilter: QuartzFilter? = {
+    /// Quartz filter for the chosen strength: re-encodes images as JPEG and downsamples them.
+    private static var compressionFilter: QuartzFilter? {
+        let strength = Prefs.pdfCompression
         let plist: [String: Any] = [
             "Domains": ["Applications": true],
             "FilterType": 1,
             "Name": "Rondel Compress",
             "FilterData": ["ColorSettings": ["ImageSettings": [
-                "Compression Quality": 0.65,
+                "Compression Quality": strength.pdfQuality,
                 "ImageCompression": "ImageJPEGCompress",
                 "ImageScaleSettings": [
-                    "ImageResolution": 150, "ImageScaleInterpolate": true,
+                    "ImageResolution": strength.pdfDPI, "ImageScaleInterpolate": true,
                     "ImageSizeMax": 2400, "ImageSizeMin": 0,
                 ],
             ]]],
         ]
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("RondelCompress.qfilter")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("RondelCompress-\(strength.rawValue).qfilter")
         guard (plist as NSDictionary).write(to: url, atomically: true) else { return nil }
         return QuartzFilter(url: url)
-    }()
+    }
 
     // MARK: Helpers
 

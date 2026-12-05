@@ -29,7 +29,7 @@ struct HistoryEntry: Codable, Identifiable, Hashable {
 final class History: ObservableObject {
     static let shared = History()
     @Published private(set) var entries: [HistoryEntry] = []
-    private let limit = 500
+    private var limit: Int { Prefs.historyLimit }
 
     private var url: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

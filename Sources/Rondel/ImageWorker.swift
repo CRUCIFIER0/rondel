@@ -158,7 +158,7 @@ enum ImageWorker {
         for url in files where ImageFormat(url: url) != format || FileKind(url) != .image {
             let image = try load(url)
             let out = uniqueURL(url.deletingPathExtension().appendingPathExtension(format.fileExtension))
-            try write(image, to: out, format: format, quality: 0.85, metadataFrom: url)
+            try write(image, to: out, format: format, quality: Prefs.imageQuality, metadataFrom: url)
             outputs.append(out)
         }
         let what = outputs.count == 1 ? "“\(outputs[0].lastPathComponent)”" : "\(outputs.count) images"
@@ -230,8 +230,9 @@ enum ImageWorker {
             var format = ImageFormat(url: url)
             if FileKind(url) != .image || format == .pdf { format = .jpeg }
             // Lossless formats can only shrink by shrinking pixels: cap the long edge at 2560.
-            if !format.isLossy, max(img.width, img.height) > 2560 {
-                let s = 2560.0 / Double(max(img.width, img.height))
+            let strength = Prefs.imageCompression
+            if !format.isLossy, max(img.width, img.height) > strength.imageMaxEdge {
+                let s = Double(strength.imageMaxEdge) / Double(max(img.width, img.height))
                 let w = Int(Double(img.width) * s), h = Int(Double(img.height) * s)
                 let src = img
                 img = try transformed(img, width: w, height: h) { ctx, w, h in
@@ -239,7 +240,7 @@ enum ImageWorker {
                 }
             }
             let out = uniqueURL(url, suffix: "compressed", ext: format.fileExtension)
-            try write(img, to: out, format: format, quality: 0.6, metadataFrom: url)
+            try write(img, to: out, format: format, quality: strength.imageQuality, metadataFrom: url)
             let b = fileSize(url), a = fileSize(out)
             if a >= b { try? FileManager.default.removeItem(at: out); continue }
             before += b; after += a; outputs.append(out)

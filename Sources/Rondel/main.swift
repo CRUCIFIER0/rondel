@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var permissionTimer: Timer?
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        Prefs.register()
         setupStatusItem()
 
         EventTap.shared.onTrigger = { [weak self] p, kind in self?.handleTrigger(at: p, kind: kind) }
@@ -108,8 +109,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Log.write("\(command.cliName) → \(outcome.result.isError ? "ERROR " : "")\(outcome.result.message)")
             DispatchQueue.main.async {
                 let id = History.shared.record(job: job, outcome: outcome)
-                if !outcome.cancelled {
+                if !outcome.cancelled && Prefs.playDoneSound {
                     NSSound(named: outcome.result.isError ? "Funk" : "Pop")?.play()
+                }
+                if Prefs.revealWhenDone, !outcome.result.isError, !outcome.result.outputs.isEmpty {
+                    NSWorkspace.shared.activateFileViewerSelecting(outcome.result.outputs)
                 }
                 Toast.shared.finish(outcome.result, tint: command.tint, historyID: id, failures: outcome.failures.count)
             }
@@ -128,7 +132,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        for line in ["⇧ Right-click  ·  convert", "⌘ Right-click  ·  tools for that file type", "⌥ Right-click  ·  any file or folder"] {
+        let hints: [(TriggerKind, String)] = [(.shift, "⇧ Right-click  ·  convert"),
+                                              (.command, "⌘ Right-click  ·  tools for that file type"),
+                                              (.option, "⌥ Right-click  ·  any file or folder")]
+        for (kind, line) in hints where Prefs.trigger(kind) {
             let header = NSMenuItem(title: line, action: nil, keyEquivalent: "")
             header.isEnabled = false
             menu.addItem(header)
@@ -141,157 +148,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             ok.isEnabled = false
             menu.addItem(ok)
         } else {
-            let fix = NSMenuItem(title: "Grant Accessibility Access…", action: #selector(openAccessibility), keyEquivalent: "")
+            let fix = NSMenuItem(title: "Grant Accessibility Access…", action: #selector(openPermissions), keyEquivalent: "")
             fix.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)
             fix.target = self
             menu.addItem(fix)
         }
-
-        let history = NSMenuItem(title: "History…", action: #selector(openHistory), keyEquivalent: "y")
-        history.target = self
-        history.image = NSImage(systemSymbolName: "clock.arrow.circlepath", accessibilityDescription: nil)
-        menu.addItem(history)
-
-        let guide = NSMenuItem(title: "Welcome Guide…", action: #selector(openGuide), keyEquivalent: "")
-        guide.target = self
-        guide.image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: nil)
-        menu.addItem(guide)
         menu.addItem(.separator())
 
-        menu.addItem(saveResultsMenuItem())
-        menu.addItem(hoverSoundMenuItem())
-
-        let login = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
-        login.target = self
-        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        menu.addItem(login)
-
+        func item(_ title: String, _ symbol: String, _ action: Selector, _ key: String = "") {
+            let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            i.target = self
+            i.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            menu.addItem(i)
+        }
+        item("History…", "clock.arrow.circlepath", #selector(openHistory), "y")
+        item("Settings…", "gearshape", #selector(openSettings), ",")
+        item("Welcome Guide…", "sparkles", #selector(openGuide))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Rondel", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
     @objc private func openHistory() { HistoryWindow.show() }
+    @objc private func openSettings() { SettingsWindow.show() }
     @objc private func openGuide() { OnboardingWindow.show() }
-
-    @objc private func openAccessibility() { Self.openPrivacy("Privacy_Accessibility") }
-
-    /// "Save Results ▸" — next to the original (default) or in one chosen folder.
-    private func saveResultsMenuItem() -> NSMenuItem {
-        let root = NSMenuItem(title: "Save Results", action: nil, keyEquivalent: "")
-        root.image = NSImage(systemSymbolName: OutputSettings.useFolder ? "folder" : "doc.on.doc", accessibilityDescription: nil)
-        let sub = NSMenu()
-
-        let beside = NSMenuItem(title: "Next to the Original", action: #selector(saveBesideOriginal), keyEquivalent: "")
-        beside.target = self
-        beside.state = OutputSettings.useFolder ? .off : .on
-        sub.addItem(beside)
-
-        let inFolder = NSMenuItem(title: OutputSettings.folder.map { "In “\($0.lastPathComponent)”" } ?? "In a Folder…",
-                                  action: #selector(saveInFolder), keyEquivalent: "")
-        inFolder.target = self
-        inFolder.state = OutputSettings.useFolder ? .on : .off
-        if let path = OutputSettings.folder?.path {
-            inFolder.toolTip = path
-            let pathItem = NSMenuItem(title: (path as NSString).abbreviatingWithTildeInPath, action: nil, keyEquivalent: "")
-            pathItem.isEnabled = false
-            pathItem.indentationLevel = 1
-            sub.addItem(inFolder)
-            sub.addItem(pathItem)
-        } else {
-            sub.addItem(inFolder)
-        }
-
-        sub.addItem(.separator())
-        let choose = NSMenuItem(title: OutputSettings.folder == nil ? "Choose Folder…" : "Change Folder…",
-                                action: #selector(chooseOutputFolder), keyEquivalent: "")
-        choose.target = self
-        sub.addItem(choose)
-        if OutputSettings.folder != nil {
-            let show = NSMenuItem(title: "Show Folder in Finder", action: #selector(showOutputFolder), keyEquivalent: "")
-            show.target = self
-            sub.addItem(show)
-        }
-        root.submenu = sub
-        return root
-    }
-
-    @objc private func saveBesideOriginal() { OutputSettings.useFolder = false }
-
-    @objc private func saveInFolder() {
-        // First time: pick a folder. Afterwards this just switches back to the saved folder.
-        if OutputSettings.folder == nil { OutputSettings.chooseFolder() } else { OutputSettings.useFolder = true }
-    }
-
-    @objc private func chooseOutputFolder() { OutputSettings.chooseFolder() }
-
-    @objc private func showOutputFolder() {
-        guard let folder = OutputSettings.folder else { return }
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        NSWorkspace.shared.open(folder)
-    }
-
-    /// "Hover Sound ▸" — on/off, five styles and three volumes. Picking one plays a preview.
-    private func hoverSoundMenuItem() -> NSMenuItem {
-        let sound = HoverSound.shared
-        let root = NSMenuItem(title: "Hover Sound", action: nil, keyEquivalent: "")
-        root.image = NSImage(systemSymbolName: sound.isEnabled ? "speaker.wave.2" : "speaker.slash", accessibilityDescription: nil)
-        let sub = NSMenu()
-
-        let toggle = NSMenuItem(title: "Play Sound on Hover", action: #selector(toggleHoverSounds), keyEquivalent: "")
-        toggle.target = self
-        toggle.state = sound.isEnabled ? .on : .off
-        sub.addItem(toggle)
-
-        sub.addItem(.separator())
-        sub.addItem(.sectionHeader(title: "Style"))
-        for style in HoverSound.Style.allCases {
-            let item = NSMenuItem(title: style.title, action: #selector(pickHoverStyle(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = style.rawValue
-            item.state = style == sound.style ? .on : .off
-            item.isEnabled = sound.isEnabled
-            sub.addItem(item)
-        }
-
-        sub.addItem(.separator())
-        sub.addItem(.sectionHeader(title: "Volume"))
-        for volume in HoverSound.Volume.allCases {
-            let item = NSMenuItem(title: volume.title, action: #selector(pickHoverVolume(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = volume.rawValue
-            item.state = volume == sound.volume ? .on : .off
-            item.isEnabled = sound.isEnabled
-            sub.addItem(item)
-        }
-        root.submenu = sub
-        return root
-    }
-
-    @objc private func toggleHoverSounds() {
-        HoverSound.shared.isEnabled.toggle()
-        if HoverSound.shared.isEnabled { HoverSound.shared.preview() }
-    }
-
-    @objc private func pickHoverStyle(_ sender: NSMenuItem) {
-        guard let raw = sender.representedObject as? String, let style = HoverSound.Style(rawValue: raw) else { return }
-        HoverSound.shared.style = style
-        HoverSound.shared.preview()
-    }
-
-    @objc private func pickHoverVolume(_ sender: NSMenuItem) {
-        guard let raw = sender.representedObject as? String, let volume = HoverSound.Volume(rawValue: raw) else { return }
-        HoverSound.shared.volume = volume
-        HoverSound.shared.preview()
-    }
-
-    @objc private func toggleLogin() {
-        do {
-            if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
-            else { try SMAppService.mainApp.register() }
-        } catch {
-            NSSound.beep()
-        }
-    }
+    @objc private func openPermissions() { SettingsWindow.show(.permissions) }
 
     static func openPrivacy(_ anchor: String) {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") {

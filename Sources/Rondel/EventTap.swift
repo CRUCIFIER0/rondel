@@ -63,6 +63,7 @@ final class EventTap {
             // Exactly one of ⇧ / ⌘ / ⌥ (Control-click is Finder's own right-click, so leave it alone).
             guard !flags.contains(.maskControl), [shift, cmd, opt].filter({ $0 }).count == 1 else { break }
             let kind: TriggerKind = shift ? .shift : cmd ? .command : .option
+            guard Prefs.trigger(kind) else { break } // turned off in Settings → Finder behaves normally
             let location = event.location
             guard FinderBridge.finderOwnsWindow(at: location) else { Log.write("  not over Finder → pass through"); break }
             Log.write("  over Finder → swallowing")

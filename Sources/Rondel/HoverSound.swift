@@ -48,7 +48,7 @@ final class HoverSound {
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
     private let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
-    private var buffers: [Bool: AVAudioPCMBuffer] = [:]   // keyed by "enabled slice?"
+    private var buffers: [String: AVAudioPCMBuffer] = [:]   // keyed by style, volume and "enabled slice?"
     private var stopWork: DispatchWorkItem?
 
     private init() {
@@ -79,8 +79,9 @@ final class HoverSound {
     func play(enabled: Bool) {
         guard isEnabled else { return }
         warmUp()
-        let buffer = buffers[enabled] ?? render(style, volume: volume, muted: !enabled)
-        buffers[enabled] = buffer
+        let key = "\(style.rawValue)-\(volume.rawValue)-\(enabled)"
+        let buffer = buffers[key] ?? render(style, volume: volume, muted: !enabled)
+        buffers[key] = buffer
         player.scheduleBuffer(buffer, at: nil, options: .interrupts)
     }
 
