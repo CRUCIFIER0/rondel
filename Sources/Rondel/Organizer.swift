@@ -104,7 +104,7 @@ final class OrganizerModel: ObservableObject {
         }
         let first = sources[0]
         let name = sources.count == 1 ? "\(first.deletingPathExtension().lastPathComponent) (organized).pdf" : "Organized.pdf"
-        let url = FileOps.unique(first.deletingLastPathComponent().appendingPathComponent(name))
+        let url = FileOps.unique(OutputSettings.directory(for: first).appendingPathComponent(name))
         guard out.write(to: url) else { throw WorkError("Couldn't save the PDF") }
         return url
     }

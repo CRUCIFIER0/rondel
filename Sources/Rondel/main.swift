@@ -158,6 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(guide)
         menu.addItem(.separator())
 
+        menu.addItem(saveResultsMenuItem())
         menu.addItem(hoverSoundMenuItem())
 
         let login = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
@@ -173,6 +174,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openGuide() { OnboardingWindow.show() }
 
     @objc private func openAccessibility() { Self.openPrivacy("Privacy_Accessibility") }
+
+    /// "Save Results ▸" — next to the original (default) or in one chosen folder.
+    private func saveResultsMenuItem() -> NSMenuItem {
+        let root = NSMenuItem(title: "Save Results", action: nil, keyEquivalent: "")
+        root.image = NSImage(systemSymbolName: OutputSettings.useFolder ? "folder" : "doc.on.doc", accessibilityDescription: nil)
+        let sub = NSMenu()
+
+        let beside = NSMenuItem(title: "Next to the Original", action: #selector(saveBesideOriginal), keyEquivalent: "")
+        beside.target = self
+        beside.state = OutputSettings.useFolder ? .off : .on
+        sub.addItem(beside)
+
+        let inFolder = NSMenuItem(title: OutputSettings.folder.map { "In “\($0.lastPathComponent)”" } ?? "In a Folder…",
+                                  action: #selector(saveInFolder), keyEquivalent: "")
+        inFolder.target = self
+        inFolder.state = OutputSettings.useFolder ? .on : .off
+        if let path = OutputSettings.folder?.path {
+            inFolder.toolTip = path
+            let pathItem = NSMenuItem(title: (path as NSString).abbreviatingWithTildeInPath, action: nil, keyEquivalent: "")
+            pathItem.isEnabled = false
+            pathItem.indentationLevel = 1
+            sub.addItem(inFolder)
+            sub.addItem(pathItem)
+        } else {
+            sub.addItem(inFolder)
+        }
+
+        sub.addItem(.separator())
+        let choose = NSMenuItem(title: OutputSettings.folder == nil ? "Choose Folder…" : "Change Folder…",
+                                action: #selector(chooseOutputFolder), keyEquivalent: "")
+        choose.target = self
+        sub.addItem(choose)
+        if OutputSettings.folder != nil {
+            let show = NSMenuItem(title: "Show Folder in Finder", action: #selector(showOutputFolder), keyEquivalent: "")
+            show.target = self
+            sub.addItem(show)
+        }
+        root.submenu = sub
+        return root
+    }
+
+    @objc private func saveBesideOriginal() { OutputSettings.useFolder = false }
+
+    @objc private func saveInFolder() {
+        // First time: pick a folder. Afterwards this just switches back to the saved folder.
+        if OutputSettings.folder == nil { OutputSettings.chooseFolder() } else { OutputSettings.useFolder = true }
+    }
+
+    @objc private func chooseOutputFolder() { OutputSettings.chooseFolder() }
+
+    @objc private func showOutputFolder() {
+        guard let folder = OutputSettings.folder else { return }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(folder)
+    }
 
     /// "Hover Sound ▸" — on/off, five styles and three volumes. Picking one plays a preview.
     private func hoverSoundMenuItem() -> NSMenuItem {

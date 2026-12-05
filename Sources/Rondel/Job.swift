@@ -128,6 +128,9 @@ enum JobRunner {
         }
         job.report(1)
 
+        // "Save Results → In a Folder": move finished files there (no-op for "Next to the Original").
+        outputs = OutputSettings.relocate(outputs, for: command)
+
         let bytesIn = okFiles.reduce(Int64(0)) { $0 + FileOps.totalSize($1) }
         let bytesOut = outputs.reduce(Int64(0)) { $0 + FileOps.totalSize($1) }
         let processed = lastResult?.processedCount ?? okFiles.count

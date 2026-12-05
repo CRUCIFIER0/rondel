@@ -20,7 +20,9 @@ enum Summarizer {
     static func run(_ files: [URL]) throws -> WorkResult {
         guard let url = files.first else { throw WorkError("Nothing selected") }
         let summary = try summarize(url)
-        let out = FileOps.sibling(url, suffix: "summary", ext: "md")
+        // Written straight to its final place so the summary panel's "Open File" points at the right file.
+        let out = FileOps.unique(OutputSettings.directory(for: url)
+            .appendingPathComponent("\(url.deletingPathExtension().lastPathComponent) (summary).md"))
         let body = "# \(summary.title)\n\n\(summary.text)\n\n---\n*Summary of \(url.lastPathComponent) · \(summary.wordCount.formatted()) words · \(summary.usedAI ? "Apple Intelligence" : "Rondel quick summary")*\n"
         try body.write(to: out, atomically: true, encoding: .utf8)
         FileOps.onMain {
