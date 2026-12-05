@@ -24,6 +24,33 @@ BIN = os.path.join(APP, "Contents/Resources/bin")
 FFMPEG, FFPROBE, PANDOC = (os.path.join(BIN, t) for t in ("ffmpeg", "ffprobe", "pandoc"))
 HELPER = os.path.join(ROOT, "bin/test_helper")
 
+# --engine windows-core runs the Windows version's engine (windows/src/Rondel.Cli) here, with Homebrew's tools.
+ENGINE = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--engine=")), "mac")
+CORE_DLL = os.path.join(REPO, "windows/src/Rondel.Cli/bin/Debug/net11.0/Rondel.Cli.dll")
+if ENGINE == "windows-core":
+    RONDEL_CMD = ["/opt/homebrew/bin/dotnet", CORE_DLL]
+    FFMPEG, FFPROBE, PANDOC = "/opt/homebrew/bin/ffmpeg", "/opt/homebrew/bin/ffprobe", "/opt/homebrew/bin/pandoc"
+    ROOT = os.path.join(REPO, "TestRun-windows-core")
+    RUNS = os.path.join(ROOT, "runs")
+else:
+    RONDEL_CMD = [RONDEL]
+
+def _models():
+    d = os.path.join(os.path.dirname(CORE_DLL), "tools/models")
+    return set(os.listdir(d)) if os.path.isdir(d) else set()
+
+# What the Windows engine can't do on a Mac (or without its optional models).
+WINDOWS_CORE_LIMITS = {
+    "Scanned PDF → TXT (OCR)": ("skip", "OCR uses Windows' built-in text recognizer — test on Windows"),
+    "JPG → HEIC": ("limit", "HEIC needs the HEIF Image Extensions"),
+    "Copy text (OCR)": ("limit", "Text recognition isn't available"),
+    "PDF → PAGES": ("limit", "Unknown command"),
+    "DOCX → PAGES": ("limit", "Unknown command"),
+    "PPTX → PDF": ("limit", "Needs PowerPoint or LibreOffice"),
+    "PPTX → JPG": ("limit", "Needs PowerPoint or LibreOffice"),
+    "PPTX → PNG": ("limit", "Needs PowerPoint or LibreOffice"),
+}
+
 
 def sh(*cmd, cwd=None, timeout=300, check=True):
     r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
@@ -356,6 +383,13 @@ def run(t):
         (shutil.copytree if os.path.isdir(src) else shutil.copy2)(src, dst)
         inputs.append(dst)
     exp = t["expect"]
+    if ENGINE == "windows-core":
+        m = _models()
+        if t["name"] in WINDOWS_CORE_LIMITS: exp = WINDOWS_CORE_LIMITS[t["name"]]
+        elif t["cmd"] == "img-removeBackground" and "u2netp.onnx" not in m: exp = ("limit", "needs the U²-Net model")
+        elif t["cmd"] in ("img-blurFaces", "video-redact") and "ultraface.onnx" not in m: exp = ("limit", "needs the face model")
+        elif t["speech"]: exp = None if any(x.startswith("ggml-") for x in m) else ("limit", "needs the Whisper model")
+        t = {**t, "speech": False}  # the Windows engine runs speech itself (Whisper), not through the Mac app
     if exp and exp[0] == "skip":
         return dict(status="skip", note=exp[1], secs=0, msg="")
     start = time.time()
@@ -368,8 +402,8 @@ def run(t):
         r = subprocess.CompletedProcess([], 1 if stdout.startswith("Error") else code, stdout,
                                         open(err_f).read() if os.path.exists(err_f) else "")
     else:
-        r = subprocess.run([RONDEL, "--cli", t["cmd"], *t["opts"], *inputs], cwd=work, capture_output=True, text=True, timeout=600,
-                           env={**os.environ, "RONDEL_FACTORY_DEFAULTS": "1"})
+        r = subprocess.run([*RONDEL_CMD, "--cli", t["cmd"], *t["opts"], *inputs], cwd=work, capture_output=True, text=True, timeout=600,
+                           env={**os.environ, "RONDEL_FACTORY_DEFAULTS": "1", "DOTNET_ROOT": "/opt/homebrew/opt/dotnet/libexec"})
     secs = time.time() - start
     lines = [l for l in r.stdout.splitlines() if "CFURLGetFSRef" not in l and "attributedStringScaled" not in l]
     outputs = [l.split("→ ", 1)[1].strip() for l in lines if l.strip().startswith("→")]
@@ -408,7 +442,7 @@ def report(results, total_secs):
     icon = {"pass": "✅", "fail": "❌", "limit": "⚠️", "skip": "⏭️"}
     counts = {k: sum(1 for _, r in results if r["status"] == k) for k in icon}
     out = [f"# Rondel test report", "",
-           f"_{datetime.datetime.now():%Y-%m-%d %H:%M} · installed app `{APP}` · bundled tools · factory settings · {total_secs:.0f}s_", "",
+           f"_{datetime.datetime.now():%Y-%m-%d %H:%M} · engine: {'Windows version (Rondel.Core, run on macOS)' if ENGINE == 'windows-core' else f'installed app `{APP}`'} · factory settings · {total_secs:.0f}s_", "",
            f"**{counts['pass']} passed · {counts['fail']} failed · {counts['limit']} known limitations · {counts['skip']} skipped** "
            f"(of {len(results)} automated checks)", ""]
     cats = []
@@ -435,6 +469,8 @@ def report(results, total_secs):
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if not os.path.exists(RONDEL): sys.exit(f"Rondel isn't installed at {APP} — run ./build.sh first")
+    if ENGINE == "windows-core" and not os.path.exists(CORE_DLL): sys.exit("build windows/src/Rondel.Cli first (dotnet build)")
+    print(f"engine: {ENGINE}")
     if "--fresh" in sys.argv or not os.path.exists(os.path.join(FIX, "album")):
         print("building fixtures…"); build_fixtures()
     clip = subprocess.run(["pbpaste"], capture_output=True).stdout

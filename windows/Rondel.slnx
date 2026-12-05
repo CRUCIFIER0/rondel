@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Rondel.App/Rondel.App.csproj" />
+    <Project Path="src/Rondel.Cli/Rondel.Cli.csproj" />
+    <Project Path="src/Rondel.Core/Rondel.Core.csproj" />
+  </Folder>
+</Solution>
