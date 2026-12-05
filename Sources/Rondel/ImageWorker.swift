@@ -225,6 +225,7 @@ enum ImageWorker {
     private static func compress(_ files: [URL]) throws -> WorkResult {
         var before: Int64 = 0, after: Int64 = 0
         var outputs: [URL] = []
+        var formatNote: String?
         for url in files {
             var img = try load(url)
             var format = ImageFormat(url: url)
@@ -239,6 +240,12 @@ enum ImageWorker {
                     ctx.draw(src, in: CGRect(x: 0, y: 0, width: w, height: h))
                 }
             }
+            // PNG/TIFF/BMP can't get much smaller as themselves, so save opaque images as JPEG and
+            // transparent ones as WebP (which keeps the transparency).
+            if !format.isLossy {
+                format = hasTransparency(img) ? (ImageFormat.webp.isAvailable ? .webp : .png) : .jpeg
+                if format != ImageFormat(url: url) { formatNote = format.label }
+            }
             let out = uniqueURL(url, suffix: "compressed", ext: format.fileExtension)
             try write(img, to: out, format: format, quality: strength.imageQuality, metadataFrom: url)
             let b = fileSize(url), a = fileSize(out)
@@ -246,12 +253,29 @@ enum ImageWorker {
             before += b; after += a; outputs.append(out)
         }
         guard !outputs.isEmpty else {
-            return WorkResult(message: "Already compact — try converting to HEIC or WEBP")
+            return WorkResult(message: "Already as small as it gets")
         }
         let fmt = ByteCountFormatter()
         let pct = Int((1 - Double(after) / Double(max(before, 1))) * 100)
-        return WorkResult(message: "\(fmt.string(fromByteCount: before)) → \(fmt.string(fromByteCount: after))  (−\(pct)%)",
+        let note = formatNote.map { " · saved as \($0)" } ?? ""
+        return WorkResult(message: "\(fmt.string(fromByteCount: before)) → \(fmt.string(fromByteCount: after))  (−\(pct)%)\(note)",
                           outputs: outputs)
+    }
+
+    /// True if any pixel is actually see-through (an alpha channel alone doesn't mean transparency).
+    static func hasTransparency(_ image: CGImage) -> Bool {
+        switch image.alphaInfo {
+        case .none, .noneSkipFirst, .noneSkipLast: return false
+        default: break
+        }
+        let w = min(image.width, 512), h = max(1, image.height * w / max(image.width, 1))
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return true }
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let data = ctx.data?.assumingMemoryBound(to: UInt8.self) else { return true }
+        for i in Swift.stride(from: 3, to: w * h * 4, by: 4) where data[i] < 250 { return true }
+        return false
     }
 
     private static func stripMetadata(_ url: URL) throws -> URL {

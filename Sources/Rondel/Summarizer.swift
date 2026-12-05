@@ -28,7 +28,7 @@ enum Summarizer {
         FileOps.onMain {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(summary.text, forType: .string)
-            SummaryWindow.show(summary, source: url, file: out)
+            if !AppMode.isCLI { SummaryWindow.show(summary, source: url, file: out) }
         }
         var outputs = [out]
         if let t = summary.transcript { outputs.append(t) }

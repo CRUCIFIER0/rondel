@@ -189,6 +189,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 //   Rondel --cli <command> [--password pw] [--choice N] [--range start end] [--text t] [--cancel-after s] file…
 //   Rondel --cli list        (prints every command name)
 if CommandLine.arguments.count > 2, CommandLine.arguments[1] == "--cli" {
+    AppMode.isCLI = true
+    Prefs.register()
+    if ProcessInfo.processInfo.environment["RONDEL_FACTORY_DEFAULTS"] == "1" { Prefs.useFactoryDefaults() }
     var args = Array(CommandLine.arguments.dropFirst(2))
     let name = args.removeFirst()
     if name == "list" { OrbitCommand.all.forEach { print($0.cliName) }; exit(0) }

@@ -45,6 +45,11 @@ enum ExternalTool: String {
     }
 }
 
+/// True when running headless (`--cli`), so actions skip windows and panels.
+enum AppMode {
+    nonisolated(unsafe) static var isCLI = false
+}
+
 enum AppCheck {
     static func installed(_ bundleID: String) -> Bool {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil

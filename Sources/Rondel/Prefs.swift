@@ -19,7 +19,16 @@ enum Prefs {
 
     /// Call once at launch so every key has a default.
     static func register() {
-        UserDefaults.standard.register(defaults: [
+        UserDefaults.standard.register(defaults: factoryDefaults)
+    }
+
+    /// Ignore the user's saved settings for this process (used by automated test runs).
+    static func useFactoryDefaults() {
+        UserDefaults.standard.setVolatileDomain(factoryDefaults.merging(["outputUseFolder": false]) { $1 },
+                                                forName: UserDefaults.argumentDomain)
+    }
+
+    static let factoryDefaults: [String: Any] = [
             Key.triggerShift: true, Key.triggerCommand: true, Key.triggerOption: true,
             Key.revealWhenDone: false, Key.playDoneSound: true,
             Key.imageQuality: 85.0,
@@ -30,8 +39,7 @@ enum Prefs {
             Key.pdfCompression: Strength.balanced.rawValue,
             Key.historyLimit: 500,
             "hoverSoundsEnabled": true, "hoverSoundStyle": "wood", "hoverSoundVolume": "medium",
-        ])
-    }
+    ]
 
     private static var d: UserDefaults { .standard }
 
