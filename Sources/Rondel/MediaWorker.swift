@@ -638,6 +638,7 @@ enum MediaWorker {
         let request = SFSpeechURLRecognitionRequest(url: speech)
         request.shouldReportPartialResults = true
         request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+        Log.write("speech: on-device=\(recognizer.supportsOnDeviceRecognition)")
         request.addsPunctuation = true
 
         var segments: [SFTranscriptionSegment] = []

@@ -55,6 +55,9 @@ def build_fixtures():
     ff("-i", f("clip.mp4"), "-vf", "scale=1280:540,pad=1280:720:0:90:black", "-c:a", "copy", f("letterbox.mp4"))
     ff("-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=30:duration=60", "-c:v", "libx264", "-preset", "ultrafast", f("long.mp4"))
     sh("say", "-o", f("speech.aiff"), "Hello there. This is a short recording used to test the audio tools in Rondel.")
+    sh("say", "-o", f("swear.aiff"), "This is a damn good test of the bleep feature. Nothing else in this sentence is rude.")
+    sh("say", "-o", f("meeting.aiff"), "Welcome to the weekly planning meeting. Revenue grew by eighteen percent this quarter. "
+       "The team agreed to hire two more engineers. We will launch the new app in March. Thanks everyone for joining.")
     ff("-i", f("speech.aiff"), "-c:a", "libmp3lame", "-q:a", "2", "-metadata", "artist=Test Artist", f("speech.mp3"))
     ff("-f", "lavfi", "-i", "sine=frequency=300:duration=3", "-f", "lavfi", "-i", "sine=frequency=900:duration=3",
        "-filter_complex", "[0][1]join=inputs=2:channel_layout=stereo", f("stereo.wav"))
@@ -175,9 +178,14 @@ def basic_check(p):
 
 T = []  # (category, name, command, inputs, options, check, expectation)
 
-def test(cat, name, cmd, inputs, opts=(), check=None, expect=None):
-    """expect: None = must succeed; ("fail", text) = must fail with text; ("limit", reason) = known limitation."""
-    T.append(dict(cat=cat, name=name, cmd=cmd, inputs=list(inputs), opts=list(opts), check=check, expect=expect))
+SPEECH = "--speech" in sys.argv
+
+def test(cat, name, cmd, inputs, opts=(), check=None, expect=None, speech=False):
+    """expect: None = must succeed; ("fail", text) = must fail with text; ("limit", reason) = known limitation.
+    speech: needs Speech Recognition — runs only with --speech, launched as the app so the prompt names Rondel."""
+    if speech and not SPEECH:
+        expect = ("skip", "Needs Speech Recognition permission — run with --speech")
+    T.append(dict(cat=cat, name=name, cmd=cmd, inputs=list(inputs), opts=list(opts), check=check, expect=expect, speech=speech))
 
 def near(a, b, tol): return abs(a - b) <= tol
 
@@ -268,7 +276,8 @@ test("Audio tools", "Waveform image", "audio-visualize", ["speech.mp3"], check=l
 test("Audio tools", "Trim", "audio-trim", ["speech.mp3"], ["--range", "0.5", "2"], check=lambda o, i: (near(probe(o[0])["dur"], 1.5, 0.15), f"{probe(o[0])['dur']:.2f}s"))
 for c, (label, ch) in enumerate([("mono", 1), ("stereo copy", 2), ("swap L/R", 2), ("left only", 1), ("right only", 1)]):
     test("Audio tools", f"Channels: {label}", "audio-channels", ["stereo.wav"], ["--choice", str(c)], check=lambda o, i, ch=ch: (probe(o[0])["ch"] == ch, f"{probe(o[0])['ch']} ch"))
-test("Audio tools", "Bleep profanity", "audio-bleep", ["speech.mp3"], expect=("skip", "Needs Speech Recognition permission (would pop up a system prompt)"))
+test("Audio tools", "Bleep profanity", "audio-bleep", ["swear.aiff"], speech=True,
+     check=lambda o, i: (near(probe(o[0])["dur"], probe(i[0])["dur"], 0.3), "bleeped copy, same length"))
 
 # Documents
 for fmt in ["pdf", "txt", "md", "html", "epub", "png", "jpg"]:
@@ -320,7 +329,8 @@ test("Any file", "Rename with numbering", "file-rename", ["notes.txt", "items.cs
 for src in ["report.pdf", "report.docx", "book.epub", "movie.srt", "notes.txt"]:
     test("Summarize", f"Summarize {src.split('.')[-1].upper()}", "file-summarize", [src],
          check=lambda o, i: (len(open(o[0]).read()) > 60 and "- " in open(o[0]).read(), open(o[0]).read().splitlines()[2][:70] + "…"))
-test("Summarize", "Summarize a recording", "file-summarize", ["speech.mp3"], expect=("skip", "Needs Speech Recognition permission (would pop up a system prompt)"))
+test("Summarize", "Summarize a recording", "file-summarize", ["meeting.aiff"], speech=True,
+     check=lambda o, i: (any(p.endswith("(transcript).txt") and "revenue" in open(p).read().lower() for p in o), "transcribed & summarized"))
 
 # Folder ring
 test("Folders", "Zip folder", "folder-zip", ["album"], check=lambda o, i: (len(zipfile.ZipFile(o[0]).namelist()) >= 4, "zipped"))
@@ -349,8 +359,17 @@ def run(t):
     if exp and exp[0] == "skip":
         return dict(status="skip", note=exp[1], secs=0, msg="")
     start = time.time()
-    r = subprocess.run([RONDEL, "--cli", t["cmd"], *t["opts"], *inputs], cwd=work, capture_output=True, text=True, timeout=600,
-                       env={**os.environ, "RONDEL_FACTORY_DEFAULTS": "1"})
+    if t["speech"]:
+        # Launch through LaunchServices so macOS attributes the permission prompt to Rondel, not this script.
+        out_f, err_f = os.path.join(work, ".stdout"), os.path.join(work, ".stderr")
+        code = subprocess.run(["open", "-n", "-W", "--env", "RONDEL_FACTORY_DEFAULTS=1", "--stdout", out_f, "--stderr", err_f,
+                               APP, "--args", "--cli", t["cmd"], *t["opts"], *inputs], timeout=900).returncode
+        stdout = open(out_f).read() if os.path.exists(out_f) else ""
+        r = subprocess.CompletedProcess([], 1 if stdout.startswith("Error") else code, stdout,
+                                        open(err_f).read() if os.path.exists(err_f) else "")
+    else:
+        r = subprocess.run([RONDEL, "--cli", t["cmd"], *t["opts"], *inputs], cwd=work, capture_output=True, text=True, timeout=600,
+                           env={**os.environ, "RONDEL_FACTORY_DEFAULTS": "1"})
     secs = time.time() - start
     lines = [l for l in r.stdout.splitlines() if "CFURLGetFSRef" not in l and "attributedStringScaled" not in l]
     outputs = [l.split("→ ", 1)[1].strip() for l in lines if l.strip().startswith("→")]
