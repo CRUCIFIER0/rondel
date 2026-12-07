@@ -1,5 +1,5 @@
 # Builds Rondel for Windows on every push that touches windows/ (or by hand from the Actions tab).
-# Download the result from the run's "Artifacts" section: Rondel-Windows-x64.
+# Download the result from the run's "Artifacts" section: Rondel-Setup (installer) or Rondel-Windows-x64 (folder).
 name: Windows build
 
 on:
@@ -24,6 +24,22 @@ jobs:
       - name: Package
         shell: pwsh
         run: windows/scripts/package.ps1
+
+      - name: Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Host }
+          & $iscc windows\installer\Rondel.iss
+          if ($LASTEXITCODE -ne 0) { throw 'ISCC failed' }
+          Get-Item windows\dist\Rondel-Setup.exe | Format-List Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rondel-Setup
+          path: windows/dist/Rondel-Setup.exe
+          compression-level: 0
+          retention-days: 90
 
       - uses: actions/upload-artifact@v4
         with:
