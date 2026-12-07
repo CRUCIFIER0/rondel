@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rondel — every file tool, one right-click away</title>
+  <meta name="description" content="Hold a key and right-click any file. A ring of actions opens around your cursor: convert, compress, trim, merge, summarize and more. Runs offline on Mac and Windows.">
+  <meta property="og:title" content="Rondel — every file tool, one right-click away">
+  <meta property="og:description" content="Hold a key, right-click any file, pick a slice. Offline file conversion and tools for Mac and Windows.">
+  <meta property="og:image" content="assets/icon-256.png">
+  <link rel="icon" href="assets/favicon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <a class="brand" href="#top" aria-label="Rondel home">
+    <img src="assets/logo.png" alt="" width="30" height="30">
+    <span>Rondel</span>
+  </a>
+  <nav aria-label="Main">
+    <a href="#use-cases">Use cases</a>
+    <a href="#features">Features</a>
+    <a href="#formats">Formats</a>
+    <a href="#privacy">Privacy</a>
+  </nav>
+  <a class="button small" href="#download">Download</a>
+</header>
+
+<main id="main">
+
+  <!-- Hero: the live ring is the whole pitch -->
+  <section class="hero" id="top">
+    <div class="hero-copy">
+      <h1>Right-click.<br>Pick a slice.<br>Done.</h1>
+      <p class="lede">Rondel puts every file tool you need in a ring around your cursor. Hold a key, right-click any file in Finder or File Explorer, and choose what happens to it.</p>
+      <p class="lede quiet">Convert, compress, trim, merge, redact, summarize. All on your computer, nothing uploaded.</p>
+      <div class="cta-row">
+        <a class="button" href="#download" data-download="mac">Download for Mac</a>
+        <a class="button ghost" href="#download" data-download="windows">Download for Windows</a>
+      </div>
+    </div>
+
+    <div class="demo" aria-label="Interactive demo">
+      <div class="demo-bar">
+        <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="demo-title">Desktop</span>
+        <button class="sound-toggle" type="button" aria-pressed="true" title="Hover sounds">Sound on</button>
+      </div>
+      <div class="demo-keys" role="radiogroup" aria-label="Key to hold">
+        <span class="demo-hint">Hold</span>
+        <button type="button" role="radio" aria-checked="true" data-key="shift"><kbd>⇧</kbd> Convert</button>
+        <button type="button" role="radio" aria-checked="false" data-key="command"><kbd>⌘</kbd> Tools</button>
+        <button type="button" role="radio" aria-checked="false" data-key="option"><kbd>⌥</kbd> Any file</button>
+        <span class="demo-hint">then click a file</span>
+      </div>
+      <div class="files" id="files" role="list"></div>
+      <div class="ring-layer" id="ring-layer"></div>
+      <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+    </div>
+  </section>
+
+  <!-- The three keys -->
+  <section class="keys" aria-labelledby="keys-title">
+    <h2 id="keys-title">Three keys, three rings</h2>
+    <p class="section-intro">The key you hold decides which ring opens. Everything else is the same right-click you already do a hundred times a day.</p>
+    <div class="key-grid">
+      <article class="key-card">
+        <div class="keycap" aria-hidden="true">⇧</div>
+        <h3>Shift + right-click</h3>
+        <p>Convert. A HEIC photo offers JPG, PNG, WEBP and more. A video offers MP4, WEBM, GIF or just the audio. A PDF becomes Word, Excel, PowerPoint or images.</p>
+        <p class="win">On Windows: Shift</p>
+      </article>
+      <article class="key-card">
+        <div class="keycap" aria-hidden="true">⌘</div>
+        <h3>Command + right-click</h3>
+        <p>Tools made for that kind of file. Compress, merge or protect a PDF. Trim, crop or speed up a video. Remove a photo's background. Normalize a podcast.</p>
+        <p class="win">On Windows: Ctrl</p>
+      </article>
+      <article class="key-card">
+        <div class="keycap" aria-hidden="true">⌥</div>
+        <h3>Option + right-click</h3>
+        <p>Anything, including folders. Summarize, zip, rename a batch, share, copy the path or a checksum. On a folder: convert everything inside, flatten it, or find what's eating space.</p>
+        <p class="win">On Windows: Alt</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- Use cases: the heart of the page -->
+  <section class="use-cases" id="use-cases" aria-labelledby="uc-title">
+    <div class="uc-head">
+      <h2 id="uc-title">What people use it for</h2>
+      <p class="section-intro">Real jobs, and the exact keys that do them. Pick who you are.</p>
+    </div>
+    <div class="uc-filter" role="tablist" aria-label="Filter use cases">
+      <button role="tab" aria-selected="true" data-group="all">Everything</button>
+      <button role="tab" aria-selected="false" data-group="everyday">Everyday</button>
+      <button role="tab" aria-selected="false" data-group="work">Work &amp; study</button>
+      <button role="tab" aria-selected="false" data-group="creators">Creators</button>
+      <button role="tab" aria-selected="false" data-group="privacy">Privacy</button>
+      <button role="tab" aria-selected="false" data-group="power">Power users</button>
+    </div>
+    <ul class="uc-list" id="uc-list"></ul>
+  </section>
+
+  <!-- Features -->
+  <section class="features" id="features" aria-labelledby="features-title">
+    <h2 id="features-title">Built to stay out of your way</h2>
+    <div class="feature-show">
+      <div class="feature-show-copy">
+        <h3>Long jobs run in the background</h3>
+        <p>A small glass bubble shows progress where you clicked. Keep working. Click it to cancel, and nothing half-finished is left behind. When a batch is done it tells you plainly what happened.</p>
+      </div>
+      <div class="toast-stack" aria-hidden="true">
+        <div class="mini-toast"><span class="spin"></span><span><b>Compressing 3 videos…</b><small>64% · click to cancel</small></span></div>
+        <div class="mini-toast"><span class="ok">✓</span><span><b>Converted 48 photos · saved 120 MB</b><small>Click to show in Finder</small></span></div>
+        <div class="mini-toast warn"><span class="ok">!</span><span><b>Converted 47 photos · 1 failed</b><small>Click for details</small></span></div>
+      </div>
+    </div>
+    <dl class="feature-list">
+      <div><dt>Whole folders at once</dt><dd>Convert every image, video or document inside a folder. Sub-folders are mirrored into a new folder, so originals are never touched.</dd></div>
+      <div><dt>History</dt><dd>Every action is listed: what ran, on which files, how long it took, how much space it saved, and why anything failed.</dd></div>
+      <div><dt>Summaries and transcripts</dt><dd>Get the gist of a long PDF, a book or a subtitle file. Recordings are transcribed first, on your computer.</dd></div>
+      <div><dt>Organize PDF pages</dt><dd>Drag thumbnails to reorder, rotate, duplicate or delete pages, then save a new PDF. Combine several PDFs in one go.</dd></div>
+      <div><dt>Your quality, your folder</dt><dd>Choose how hard compression squeezes, how big videos get, and whether results go next to the original or into one folder.</dd></div>
+      <div><dt>A ring that feels good</dt><dd>Soft clicks as you move between slices, five sounds to choose from, and a drag-and-release gesture for speed.</dd></div>
+      <div><dt>Shortcuts and Siri</dt><dd>On Mac, Convert Files, Process Files and Summarize File are ready-made actions for your automations.</dd></div>
+      <div><dt>Never overwrites</dt><dd>Results are new files with clear names, like “photo (compressed).jpg”. If a name is taken, a number is added.</dd></div>
+    </dl>
+  </section>
+
+  <!-- Formats -->
+  <section class="formats" id="formats" aria-labelledby="formats-title">
+    <h2 id="formats-title">Everything it converts</h2>
+    <p class="section-intro">Read from almost anything. Write to the formats people actually ask for.</p>
+    <div class="format-table" id="format-table"></div>
+  </section>
+
+  <!-- Privacy -->
+  <section class="privacy" id="privacy" aria-labelledby="privacy-title">
+    <div class="privacy-inner">
+      <h2 id="privacy-title">Nothing leaves your computer</h2>
+      <p class="section-intro">Online converters want a copy of your file on their server: contracts, passports, family photos, location data and all. Rondel does the work where the file already is.</p>
+      <div class="privacy-grid">
+        <div><h3>No uploads</h3><p>Conversions, compression, OCR, face blurring and transcription all run locally.</p></div>
+        <div><h3>No account</h3><p>Nothing to sign up for, nothing to log into. It works on a plane.</p></div>
+        <div><h3>Location stripping</h3><p>Remove GPS and camera details from photos, videos, audio and PDFs before you share them.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Platforms -->
+  <section class="platforms" aria-labelledby="platforms-title">
+    <h2 id="platforms-title">Mac and Windows</h2>
+    <div class="platform-grid">
+      <div class="platform">
+        <h3>Mac</h3>
+        <p>Lives in the menu bar. Works in Finder and on the desktop, with Liquid Glass, Shortcuts and Siri.</p>
+        <p class="keys-line"><kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>⌥</kbd> + right-click</p>
+        <p class="req">macOS 26 or later</p>
+      </div>
+      <div class="platform">
+        <h3>Windows</h3>
+        <p>Lives in the system tray. Works in File Explorer and on the desktop, including Windows 11 tabs.</p>
+        <p class="keys-line"><kbd>Shift</kbd> <kbd>Ctrl</kbd> <kbd>Alt</kbd> + right-click</p>
+        <p class="req">Windows 10 (2004) or Windows 11, 64-bit</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">Questions</h2>
+    <details><summary>Does it replace the normal right-click menu?</summary><p>No. A plain right-click still shows Finder's or Explorer's menu. The ring only opens while you hold Shift, Command (Ctrl) or Option (Alt), and you can turn each of those off in Settings.</p></details>
+    <details><summary>Will it change my original files?</summary><p>Never. Every action writes a new file next to the original, or into a folder you choose. Rename is the one exception, because renaming is the point.</p></details>
+    <details><summary>Can I do a whole batch?</summary><p>Yes. Select as many files as you like before you right-click, or use the folder ring to convert everything inside a folder. One bad file doesn't stop the rest.</p></details>
+    <details><summary>What permissions does it need?</summary><p>On Mac, Accessibility (to notice your right-click) and permission to ask Finder which files are selected. Speech Recognition only if you use Bleep or summarize recordings. On Windows, nothing extra.</p></details>
+    <details><summary>Does it work offline?</summary><p>Completely. Everything, including OCR, face detection, background removal and transcription, runs on your computer.</p></details>
+    <details><summary>What can't it do?</summary><p>Converting to and from Pages or Keynote needs those apps installed (and they're Mac-only). On Windows, PowerPoint and old .doc or .xls files need Microsoft Office or LibreOffice.</p></details>
+  </section>
+
+  <!-- Download -->
+  <section class="download" id="download" aria-labelledby="download-title">
+    <img src="assets/logo.png" alt="" width="112" height="112">
+    <h2 id="download-title">Make right-click do more</h2>
+    <p class="section-intro">Free to try. Installs in a minute, and the Welcome Guide walks you through the rest.</p>
+    <div class="cta-row center">
+      <a class="button" href="#" data-download="mac">Download for Mac</a>
+      <a class="button ghost" href="#" data-download="windows">Download for Windows</a>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <span>Rondel</span>
+  <span>Made for people who move a lot of files.</span>
+  <span>Video and audio by FFmpeg, documents by pandoc.</span>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
