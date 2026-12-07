@@ -221,14 +221,18 @@ section { padding: clamp(4rem, 9vw, 7.5rem) var(--gutter); max-width: 1240px; ma
   background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 0.55rem 1rem; cursor: pointer;
 }
 .uc-filter button[aria-selected="true"] { color: #fff; background: var(--ink); border-color: var(--ink); }
-.uc-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+/* One shared column grid for every row (subgrid), so titles, descriptions and keys line up. */
+.uc-list {
+  list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) max-content; column-gap: 2.5rem;
+}
 .uc {
-  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) auto; gap: 1.5rem; align-items: center;
+  grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline;
   padding: 1.25rem 0.25rem; border-bottom: 1px solid var(--line);
 }
 .uc h3 { font-size: var(--step-0); font-weight: 600; }
-.uc p { color: var(--ink-soft); font-size: 0.95rem; }
-.recipe { display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; font-size: var(--step--1); color: var(--ink-soft); }
+.uc p { color: var(--ink-soft); font-size: 0.95rem; max-width: 52ch; }
+.recipe { display: flex; align-items: center; justify-self: start; gap: 0.4rem; white-space: nowrap; font-size: var(--step--1); color: var(--ink-soft); }
 .recipe .slice-chip { padding: 0.32rem 0.7rem; border-radius: 999px; background: var(--orange); color: #fff; font: 600 0.78rem/1 var(--rounded); }
 .recipe .plus { color: var(--ink-faint); }
 
@@ -310,7 +314,8 @@ section { padding: clamp(4rem, 9vw, 7.5rem) var(--gutter); max-width: 1240px; ma
   .hero .lede { max-width: 44ch; }
   .key-grid, .privacy-grid { grid-template-columns: 1fr; }
   .feature-show, .feature-list, .platform-grid { grid-template-columns: 1fr; }
-  .uc { grid-template-columns: 1fr; gap: 0.5rem; }
+  .uc-list { display: block; }
+  .uc { display: grid; grid-template-columns: 1fr; gap: 0.5rem; }
   .format-row { grid-template-columns: 1fr; gap: 0.6rem; }
   .nav nav { display: none; }
   .nav .button { margin-left: auto; }
