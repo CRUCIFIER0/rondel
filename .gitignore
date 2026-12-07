@@ -7,3 +7,5 @@ windows/**/bin/
 windows/**/obj/
 windows/build/
 windows/dist/
+.vercel
+.env*
