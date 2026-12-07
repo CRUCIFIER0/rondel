@@ -300,6 +300,7 @@ function openRing(fileIndex, event, key) {
   wrap.appendChild(svg);
   layer.appendChild(wrap);
   ring = { wrap, segs, items, file, fileIndex, key, cx, cy, hovered: null, setHub, opened: performance.now() };
+  demo.classList.add("ring-open");
 
   wrap.addEventListener("pointermove", hover);
   wrap.addEventListener("click", commit);
@@ -348,6 +349,7 @@ function closeRing(instant = false) {
   if (!ring) return;
   const w = ring.wrap;
   ring = null;
+  demo.classList.remove("ring-open");
   filesEl.querySelectorAll(".file").forEach((x) => x.classList.remove("selected"));
   if (instant) { w.remove(); return; }
   w.classList.remove("opening");
