@@ -1,4 +1,11 @@
-/* Rondel — site styles. System fonts only: the page loads nothing from third parties. */
+/* Rondel — site styles. One typeface, DM Sans (SIL Open Font License), served from this site:
+   the page loads nothing from third parties. */
+@font-face { font-family: "DM Sans"; font-style: normal; font-weight: 100 1000; font-display: swap;
+  src: url(assets/fonts/dm-sans-latin.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "DM Sans"; font-style: normal; font-weight: 100 1000; font-display: swap;
+  src: url(assets/fonts/dm-sans-latin-ext.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
 :root {
   --porcelain: #F2F1F6;
@@ -12,8 +19,8 @@
   --coral: #F0433A;
   --line: rgba(28, 21, 48, 0.10);
 
-  --rounded: ui-rounded, "SF Pro Rounded", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  --body: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, sans-serif;
+  --rounded: "DM Sans", -apple-system, system-ui, "Segoe UI", sans-serif;
+  --body: "DM Sans", -apple-system, system-ui, "Segoe UI", sans-serif;
 
   --step--1: 0.875rem;
   --step-0: 1.0625rem;
@@ -39,8 +46,8 @@ body {
 }
 
 h1, h2, h3 { font-family: var(--rounded); color: var(--ink); margin: 0; }
-h2 { font-size: var(--step-3); font-weight: 750; letter-spacing: -0.02em; line-height: 1.1; }
-h3 { font-size: var(--step-1); font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; }
+h2 { font-size: var(--step-3); font-weight: 500; letter-spacing: -0.04em; line-height: 1.08; }
+h3 { font-size: var(--step-1); font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
 p { margin: 0; }
 a { color: inherit; }
 
@@ -63,7 +70,7 @@ kbd {
 .button {
   display: inline-flex; align-items: center; gap: 0.5em;
   padding: 0.85em 1.35em;
-  font: 650 var(--step-0)/1 var(--rounded);
+  font: 600 var(--step-0)/1 var(--rounded);
   color: #fff; text-decoration: none;
   background: linear-gradient(180deg, #FF7A3D, var(--orange) 55%, #EC4A16);
   border-radius: 999px;
@@ -89,9 +96,9 @@ section { padding: clamp(4rem, 9vw, 7.5rem) var(--gutter); max-width: 1240px; ma
   -webkit-backdrop-filter: saturate(160%) blur(14px);
   border-bottom: 1px solid var(--line);
 }
-.brand { display: flex; align-items: center; gap: 0.55rem; text-decoration: none; font: 750 1.2rem/1 var(--rounded); letter-spacing: -0.01em; }
+.brand { display: flex; align-items: center; gap: 0.55rem; text-decoration: none; font: 600 1.25rem/1 var(--rounded); letter-spacing: -0.03em; }
 .nav nav { display: flex; gap: 1.6rem; margin-left: auto; }
-.nav nav a { text-decoration: none; color: var(--ink-soft); font-size: var(--step--1); font-weight: 550; }
+.nav nav a { text-decoration: none; color: var(--ink-soft); font-size: var(--step--1); font-weight: 500; }
 .nav nav a:hover { color: var(--ink); }
 
 /* Hero */
@@ -100,7 +107,7 @@ section { padding: clamp(4rem, 9vw, 7.5rem) var(--gutter); max-width: 1240px; ma
   padding-top: clamp(3rem, 6vw, 5rem);
 }
 .hero h1 {
-  font-size: var(--step-4); font-weight: 800; line-height: 0.98; letter-spacing: -0.035em;
+  font-size: var(--step-4); font-weight: 500; line-height: 1; letter-spacing: -0.06em;
   background: linear-gradient(170deg, var(--ink) 55%, #5A2A3A);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
@@ -128,7 +135,7 @@ section { padding: clamp(4rem, 9vw, 7.5rem) var(--gutter); max-width: 1240px; ma
 .dots i:nth-child(2) { background: #FEBC2E; }
 .dots i:nth-child(3) { background: #28C840; }
 .demo-title { font: 600 var(--step--1)/1 var(--body); color: var(--ink-soft); }
-.sound-toggle { margin-left: auto; font: 550 0.78rem/1 var(--body); color: var(--ink-soft); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 0.35rem 0.7rem; cursor: pointer; }
+.sound-toggle { margin-left: auto; font: 500 0.78rem/1 var(--body); color: var(--ink-soft); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 0.35rem 0.7rem; cursor: pointer; }
 .sound-toggle[aria-pressed="false"] { opacity: 0.6; }
 
 .demo-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 1rem 1.1rem 0.4rem; }
@@ -154,7 +161,7 @@ section { padding: clamp(4rem, 9vw, 7.5rem) var(--gutter); max-width: 1240px; ma
 .file .name { max-width: 96px; overflow-wrap: anywhere; }
 .file-icon { width: 46px; height: 56px; position: relative; }
 .file-icon .sheet { position: absolute; inset: 0; border-radius: 6px 14px 6px 6px; background: #fff; box-shadow: 0 0 0 1px rgba(28, 21, 48, 0.12), 0 6px 14px -8px rgba(28, 21, 48, 0.4); }
-.file-icon .tag { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); padding: 2px 5px; border-radius: 4px; font: 750 0.6rem/1 var(--rounded); color: #fff; letter-spacing: 0.02em; }
+.file-icon .tag { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); padding: 2px 5px; border-radius: 4px; font: 600 0.6rem/1 var(--rounded); color: #fff; letter-spacing: 0.02em; }
 .file-icon.folder .sheet { border-radius: 8px; background: linear-gradient(#7FB6FF, #4C8EF5); top: 10px; }
 .file-icon.folder::before { content: ""; position: absolute; left: 0; top: 4px; width: 22px; height: 10px; border-radius: 4px 4px 0 0; background: #6BA6FA; }
 
@@ -168,13 +175,13 @@ section { padding: clamp(4rem, 9vw, 7.5rem) var(--gutter); max-width: 1240px; ma
 .ring .seg.hot { transform: scale(1.053); }
 .ring .seg.hot .slice-fill { opacity: 0.95; }
 .ring .seg.off .label { opacity: 0.35; }
-.ring .label { font: 750 15px var(--rounded); fill: var(--ink); pointer-events: none; }
+.ring .label { font: 600 15px var(--rounded); fill: var(--ink); pointer-events: none; }
 .ring .label.small { font-size: 8.5px; letter-spacing: 0.03em; }
 .ring .icon { stroke: var(--ink); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .ring .seg.hot .label { fill: #fff; }
 .ring .seg.hot .icon { stroke: #fff; }
 .ring .hub { fill: rgba(255, 255, 255, 0.82); stroke: rgba(255, 255, 255, 0.95); }
-.ring .hub-title { font: 650 10.5px var(--rounded); fill: var(--ink); }
+.ring .hub-title { font: 600 10.5px var(--rounded); fill: var(--ink); }
 .ring-shadow { filter: drop-shadow(0 18px 30px rgba(28, 21, 48, 0.28)); }
 .ring.opening { animation: ring-in 0.42s cubic-bezier(.2, 1.35, .4, 1) both; }
 .ring.closing { animation: ring-out 0.17s ease-in both; }
@@ -189,7 +196,7 @@ section { padding: clamp(4rem, 9vw, 7.5rem) var(--gutter); max-width: 1240px; ma
   padding: 0.7rem 1.1rem 0.7rem 0.8rem; border-radius: 999px;
   background: rgba(255, 255, 255, 0.86); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9) inset, 0 14px 30px -14px rgba(28, 21, 48, 0.5);
-  font: 650 0.88rem/1.2 var(--rounded); white-space: nowrap; max-width: 92%;
+  font: 600 0.88rem/1.2 var(--rounded); white-space: nowrap; max-width: 92%;
 }
 .toast small { display: block; font: 500 0.72rem/1.3 var(--body); color: var(--ink-faint); }
 .toast .progress { width: 22px; height: 22px; flex: none; }
@@ -219,10 +226,10 @@ section { padding: clamp(4rem, 9vw, 7.5rem) var(--gutter); max-width: 1240px; ma
   display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) auto; gap: 1.5rem; align-items: center;
   padding: 1.25rem 0.25rem; border-bottom: 1px solid var(--line);
 }
-.uc h3 { font-size: var(--step-0); font-weight: 700; }
+.uc h3 { font-size: var(--step-0); font-weight: 600; }
 .uc p { color: var(--ink-soft); font-size: 0.95rem; }
 .recipe { display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; font-size: var(--step--1); color: var(--ink-soft); }
-.recipe .slice-chip { padding: 0.32rem 0.7rem; border-radius: 999px; background: var(--orange); color: #fff; font: 700 0.78rem/1 var(--rounded); }
+.recipe .slice-chip { padding: 0.32rem 0.7rem; border-radius: 999px; background: var(--orange); color: #fff; font: 600 0.78rem/1 var(--rounded); }
 .recipe .plus { color: var(--ink-faint); }
 
 /* Features */
@@ -238,7 +245,7 @@ section { padding: clamp(4rem, 9vw, 7.5rem) var(--gutter); max-width: 1240px; ma
 .mini-toast {
   display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1.1rem 0.75rem 0.8rem; border-radius: 999px;
   background: rgba(255, 255, 255, 0.10); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16) inset;
-  font: 650 0.9rem/1.25 var(--rounded);
+  font: 600 0.9rem/1.25 var(--rounded);
 }
 .mini-toast small { display: block; font: 500 0.75rem/1.3 var(--body); color: rgba(255, 255, 255, 0.6); }
 .mini-toast:nth-child(2) { margin-left: 2.5rem; }
@@ -251,7 +258,7 @@ section { padding: clamp(4rem, 9vw, 7.5rem) var(--gutter); max-width: 1240px; ma
 
 .feature-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 3rem; margin: 3rem 0 0; }
 .feature-list div { padding: 1.3rem 0; border-top: 1px solid var(--line); }
-.feature-list dt { font: 700 var(--step-0)/1.3 var(--rounded); }
+.feature-list dt { font: 600 var(--step-0)/1.3 var(--rounded); }
 .feature-list dd { margin: 0.35rem 0 0; color: var(--ink-soft); max-width: 52ch; }
 
 /* Formats */
@@ -260,13 +267,13 @@ section { padding: clamp(4rem, 9vw, 7.5rem) var(--gutter); max-width: 1240px; ma
 .format-row h3 { font-size: var(--step-0); }
 .format-row .from { display: block; font: 500 var(--step--1)/1.4 var(--body); color: var(--ink-faint); margin-top: 0.2rem; }
 .pills { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.pill { padding: 0.32rem 0.65rem; border-radius: 8px; background: var(--panel); box-shadow: 0 0 0 1px var(--line); font: 650 0.82rem/1 var(--rounded); }
+.pill { padding: 0.32rem 0.65rem; border-radius: 8px; background: var(--panel); box-shadow: 0 0 0 1px var(--line); font: 600 0.82rem/1 var(--rounded); }
 .pill.tool { background: transparent; color: var(--ink-soft); }
 
 /* Privacy */
 .privacy { max-width: none; background: var(--ink); color: #fff; }
 .privacy-inner { max-width: 1240px; margin: 0 auto; }
-.privacy h2 { color: #fff; font-size: clamp(2.3rem, 5vw, 4rem); max-width: 16ch; }
+.privacy h2 { color: #fff; letter-spacing: -0.05em; font-size: clamp(2.3rem, 5vw, 4rem); max-width: 16ch; }
 .privacy .section-intro { color: rgba(255, 255, 255, 0.7); }
 .privacy-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5rem; margin-top: 3rem; }
 .privacy-grid h3 { color: var(--amber); font-size: var(--step-1); margin-bottom: 0.4rem; }
@@ -284,7 +291,7 @@ section { padding: clamp(4rem, 9vw, 7.5rem) var(--gutter); max-width: 1240px; ma
 .faq h2 { margin-bottom: 1.5rem; }
 .faq details { border-top: 1px solid var(--line); padding: 1.1rem 0; }
 .faq details:last-of-type { border-bottom: 1px solid var(--line); }
-.faq summary { cursor: pointer; font: 700 var(--step-1)/1.3 var(--rounded); list-style: none; display: flex; justify-content: space-between; gap: 1rem; }
+.faq summary { cursor: pointer; font: 600 var(--step-1)/1.3 var(--rounded); list-style: none; display: flex; justify-content: space-between; gap: 1rem; }
 .faq summary::-webkit-details-marker { display: none; }
 .faq summary::after { content: "+"; color: var(--orange); font-weight: 600; transition: transform 0.2s ease; }
 .faq details[open] summary::after { transform: rotate(45deg); }
@@ -293,7 +300,7 @@ section { padding: clamp(4rem, 9vw, 7.5rem) var(--gutter); max-width: 1240px; ma
 /* Download */
 .download { text-align: center; display: grid; justify-items: center; gap: 0.25rem; padding-bottom: 6rem; }
 .download img { margin-bottom: 1.2rem; filter: drop-shadow(0 20px 30px rgba(240, 67, 58, 0.35)); }
-.download h2 { font-size: clamp(2.3rem, 5vw, 3.8rem); }
+.download h2 { font-size: clamp(2.3rem, 5vw, 3.8rem); letter-spacing: -0.05em; }
 
 .footer { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; justify-content: space-between; padding: 1.6rem var(--gutter); border-top: 1px solid var(--line); color: var(--ink-faint); font-size: var(--step--1); }
 
