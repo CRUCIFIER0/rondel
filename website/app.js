@@ -1,9 +1,11 @@
 /* Rondel site: live ring demo, use cases and formats. No dependencies, no trackers. */
 
 // Where the Download buttons point. Fill these in when the builds are hosted.
+// Installers live in Vercel Blob; "?download=1" makes the browser save the file instead of opening it.
+const BLOB = "https://4mjycexslzquaxbd.public.blob.vercel-storage.com/downloads";
 const DOWNLOADS = {
-  mac: "#download",
-  windows: "#download",
+  mac: `${BLOB}/Rondel.dmg?download=1`,
+  windows: `${BLOB}/Rondel-Setup.exe?download=1`,
 };
 
 // ---------------------------------------------------------------- icons (24px stroke glyphs)

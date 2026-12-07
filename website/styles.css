@@ -336,3 +336,4 @@ section { padding: clamp(4rem, 9vw, 7.5rem) var(--gutter); max-width: 1240px; ma
 .badge.small .badge-text b { font-size: 0.95rem; }
 .nav .badge { margin-left: auto; }
 @media (max-width: 520px) { .cta-row .badge { flex: 1 1 100%; justify-content: center; } }
+.install-note { max-width: 36rem; margin: 1.5rem auto 0; font-size: var(--step--1); line-height: 1.55; color: var(--muted, #6B6480); }
