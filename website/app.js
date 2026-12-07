@@ -187,7 +187,7 @@ let ring = null;
 
 function fileIcon(f) {
   if (f.kind === "folder") return `<span class="file-icon folder"><span class="sheet"></span></span>`;
-  return `<span class="file-icon"><span class="sheet"></span><span class="badge" style="background:${f.color}">${f.badge}</span></span>`;
+  return `<span class="file-icon"><span class="sheet"></span><span class="tag" style="background:${f.color}">${f.badge}</span></span>`;
 }
 
 function renderFiles() {

@@ -154,7 +154,7 @@ section { padding: clamp(4rem, 9vw, 7.5rem) var(--gutter); max-width: 1240px; ma
 .file .name { max-width: 96px; overflow-wrap: anywhere; }
 .file-icon { width: 46px; height: 56px; position: relative; }
 .file-icon .sheet { position: absolute; inset: 0; border-radius: 6px 14px 6px 6px; background: #fff; box-shadow: 0 0 0 1px rgba(28, 21, 48, 0.12), 0 6px 14px -8px rgba(28, 21, 48, 0.4); }
-.file-icon .badge { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); padding: 2px 5px; border-radius: 4px; font: 750 0.6rem/1 var(--rounded); color: #fff; letter-spacing: 0.02em; }
+.file-icon .tag { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); padding: 2px 5px; border-radius: 4px; font: 750 0.6rem/1 var(--rounded); color: #fff; letter-spacing: 0.02em; }
 .file-icon.folder .sheet { border-radius: 8px; background: linear-gradient(#7FB6FF, #4C8EF5); top: 10px; }
 .file-icon.folder::before { content: ""; position: absolute; left: 0; top: 4px; width: 22px; height: 10px; border-radius: 4px 4px 0 0; background: #6BA6FA; }
 
@@ -314,3 +314,25 @@ section { padding: clamp(4rem, 9vw, 7.5rem) var(--gutter); max-width: 1240px; ma
 }
 
 .toast[hidden] { display: none; }
+
+/* Download badges, in the style of a store badge: logo, small line, bold name */
+.badge {
+  display: inline-flex; align-items: center; gap: 0.7rem;
+  padding: 0.62rem 1.25rem 0.62rem 1rem; min-width: 11.5rem;
+  border-radius: 13px; background: #000; color: #fff; text-decoration: none;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14) inset, 0 10px 24px -12px rgba(28, 21, 48, 0.55);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.badge:hover { transform: translateY(-1px); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2) inset, 0 14px 28px -12px rgba(28, 21, 48, 0.7); }
+.badge:active { transform: translateY(1px); }
+.badge:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+.badge-logo { width: 1.7rem; height: 1.7rem; flex: none; }
+.badge-text { display: grid; line-height: 1.05; text-align: left; }
+.badge-text small { font: 500 0.72rem/1.2 var(--body); letter-spacing: 0.01em; opacity: 0.9; }
+.badge-text b { font: 600 1.38rem/1.1 var(--body); letter-spacing: -0.015em; }
+.badge.small { min-width: 0; gap: 0.45rem; padding: 0.5rem 0.95rem 0.5rem 0.8rem; border-radius: 10px; }
+.badge.small .badge-logo { width: 1.05rem; height: 1.05rem; }
+.badge.small .badge-logo.win { width: 0.9rem; height: 0.9rem; }
+.badge.small .badge-text b { font-size: 0.95rem; }
+.nav .badge { margin-left: auto; }
+@media (max-width: 520px) { .cta-row .badge { flex: 1 1 100%; justify-content: center; } }
