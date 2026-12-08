@@ -167,3 +167,7 @@ Rondel never sends your files anywhere. Conversions, compression, OCR, face blur
 ## Credits
 
 Video and audio are handled by [FFmpeg](https://ffmpeg.org) and documents by [pandoc](https://pandoc.org), both bundled unmodified under the GPL with their licences included. The Windows version also uses PDFium, ImageMagick (Magick.NET), PDFsharp, PdfPig, SharpCompress, ONNX Runtime and Whisper; see [windows/README.md](windows/README.md#licences). The website uses [DM Sans](https://fonts.google.com/specimen/DM+Sans) under the SIL Open Font License.
+
+## Licence
+
+Rondel's own code is released under the [MIT License](LICENSE). The bundled tools listed above keep their own licences.
